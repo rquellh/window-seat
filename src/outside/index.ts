@@ -1,0 +1,190 @@
+/** The world outside the window: sky, a sea of cloud, the ground and the wing. */
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, Scene } from 'three';
+import type { Object3D, Scene as ThreeScene, Texture, WebGLRenderer } from 'three';
+import { clamp } from '../math.ts';
+import type { Daylight, FrameInfo, SceneState } from '../types.ts';
+import type { View } from '../view.ts';
+import { locateSun, updateAtmosphere } from './atmosphere.ts';
+import { createDaylight, updateDaylight } from './daylight.ts';
+import { frameView } from './framing.ts';
+import type { Framing, PageSize } from './framing.ts';
+import { Ground } from './ground.ts';
+import { createMaterial } from './material.ts';
+import { momentOf } from './moment.ts';
+import type { Moment } from './moment.ts';
+import { Painter } from './painter.ts';
+import { Quality } from './quality.ts';
+import { BACKDROP_FRAGMENT } from './shaders/backdrop.ts';
+import { FULLSCREEN_VERTEX } from './shaders/common.ts';
+import { createUniforms } from './uniforms.ts';
+import type { Uniforms } from './uniforms.ts';
+import { Wing } from './wing.ts';
+
+export interface Outside {
+  scene: ThreeScene;
+  resize(w: number, h: number, dpr: number): void;
+  prerender(s: SceneState, info: FrameInfo): void;
+  /** The view without the wing, for the rain on the window to refract; null before the first frame. */
+  texture(): Texture | null;
+  light(): Daylight;
+  seek(): void;
+}
+
+/** The painted view, on screen: one rectangle for each window. */
+function createBackdrop(uniforms: Uniforms, corners: BufferAttribute): Mesh {
+  const geometry = new BufferGeometry().setAttribute('position', corners);
+  const material = createMaterial(uniforms, {
+    vertexShader: FULLSCREEN_VERTEX,
+    fragmentShader: BACKDROP_FRAGMENT,
+  });
+  const backdrop = new Mesh(geometry, material);
+  backdrop.frustumCulled = false;
+  backdrop.renderOrder = -100;
+  return backdrop;
+}
+
+/** Draws with some objects hidden. */
+function withHidden(objects: Object3D[], draw: () => void): void {
+  const shown = objects.filter((object) => object.visible);
+  for (const object of shown) object.visible = false;
+  draw();
+  for (const object of shown) object.visible = true;
+}
+
+/** Draws with everything in the scene showing. */
+function withAllShown(scene: ThreeScene, draw: () => void): void {
+  const hidden: Object3D[] = [];
+  scene.traverse((object) => {
+    if (!object.visible) hidden.push(object);
+  });
+  for (const object of hidden) object.visible = true;
+  draw();
+  for (const object of hidden) object.visible = false;
+}
+
+export function createOutside(renderer: WebGLRenderer, view: View): Outside {
+  const { camera } = view;
+  const uniforms = createUniforms();
+  const painter = new Painter(renderer, uniforms);
+  const quality = new Quality();
+  const light = createDaylight();
+
+  const scene = new Scene();
+  const corners = new BufferAttribute(new Float32Array(36), 3);
+  const backdrop = createBackdrop(uniforms, corners);
+  const world = new Group(); // turns as the plane does
+  world.matrixAutoUpdate = false;
+  const ground = new Ground(uniforms);
+  const wing = new Wing(uniforms);
+  world.add(ground.group);
+  scene.add(backdrop, world, wing.group);
+
+  let page: PageSize = { width: 1280, height: 800, dpr: 1 };
+  let framing: Framing | null = null;
+  let painted = false;
+  let last = { flown: 0, height: 0 };
+  const clearColor = new Color();
+
+  function reframe(): Framing {
+    const next = frameView(view, page, uniforms, corners);
+    wing.frame(next);
+    return next;
+  }
+
+  function resize(w: number, h: number, dpr: number): void {
+    page = { width: Math.max(1, w), height: Math.max(1, h), dpr: clamp(dpr, 0.5, 2) };
+    uniforms.uDpr.value = page.dpr;
+    framing = reframe();
+    painter.resize(page, quality);
+  }
+
+  function update(m: Moment, frame: Framing): void {
+    updateAtmosphere(uniforms, m, frame, world.matrix);
+    world.matrixWorldNeedsUpdate = true;
+    locateSun(uniforms, camera, page);
+    ground.update(m, frame);
+    wing.update(m);
+    updateDaylight(light, uniforms, m, frame);
+  }
+
+  /** Compiles every shader before it is needed, for drawing to the screen and to a texture. */
+  function warm(): void {
+    withAllShown(scene, () => {
+      painter.warm();
+      renderer.setRenderTarget(painter.wingless);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.clear();
+    });
+    painter.resize(page, quality);
+  }
+
+  /** Tells the shaders how far the plane has moved since the last frame. */
+  function updateMove({ flown, aloft }: Moment): void {
+    const height = uniforms.uHeight.value;
+    const ahead = flown - last.flown;
+    if (Math.abs(ahead) > 60) painter.startAfresh(2);
+    uniforms.uMove.value.set(ahead, aloft ? 0 : height - last.height, 0);
+    last = { flown, height };
+  }
+
+  /** Draws the ground upside down, for wet tarmac and the river to mirror. */
+  function drawReflection(m: Moment): void {
+    const { reflection } = painter;
+    renderer.setRenderTarget(reflection);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    if (!ground.reflects(m)) return;
+    withHidden([...ground.unreflected, wing.group, backdrop], () => {
+      ground.group.scale.y = -1;
+      uniforms.uMirror.value = 1;
+      uniforms.uResolution.value.set(reflection.width, reflection.height);
+      renderer.render(scene, camera);
+      ground.group.scale.y = 1;
+      uniforms.uMirror.value = 0;
+    });
+  }
+
+  function drawWingless(): void {
+    const { wingless } = painter;
+    withHidden([wing.group], () => {
+      uniforms.uResolution.value.set(wingless.width, wingless.height);
+      renderer.setRenderTarget(wingless);
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+    });
+  }
+
+  function prerender(s: SceneState, info: FrameInfo): void {
+    if (quality.tick()) painter.resize(page, quality);
+    framing ??= reframe();
+    const target = renderer.getRenderTarget();
+    const clearAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(clearColor);
+
+    const m = momentOf(s, info);
+    update(m, framing);
+    if (!painted) warm();
+    const frame = painter.startFrame();
+    updateMove(m);
+    drawReflection(m);
+    painter.paint(m.aloft, framing.windows);
+    if (frame % 3 === 0 || frame < 4) drawWingless();
+    painted = true;
+
+    renderer.getDrawingBufferSize(uniforms.uResolution.value);
+    renderer.setClearColor(clearColor, clearAlpha);
+    renderer.setRenderTarget(target);
+  }
+
+  return {
+    scene,
+    resize,
+    prerender,
+    texture: () => (painted ? painter.wingless.texture : null),
+    light: () => light,
+    seek: () => painter.startAfresh(),
+  };
+}

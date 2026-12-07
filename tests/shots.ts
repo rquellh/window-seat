@@ -1,0 +1,155 @@
+// Not a test: takes screenshots of the piece to look at, into tests/out/shots/.
+// `npm run shots` takes them all; `node tests/shots.ts 80 143` takes only those moments of the preview.
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium, devices } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
+import { createServer } from 'vite';
+import { createFlight } from '../src/flight.ts';
+import { songAt, TRACKS } from '../src/music.ts';
+import type { FlightKind } from '../src/types.ts';
+
+const PORT = 8030;
+const SITE = `http://127.0.0.1:${PORT}/`;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const OUT = fileURLToPath(new URL('./out/shots/', import.meta.url));
+const MOMENTS = [8, 33, 58, 66, 80, 110, 123, 143, 157];
+const desktop: BrowserContextOptions = { viewport: { width: 1280, height: 800 } };
+const phone: BrowserContextOptions = devices['Pixel 7'];
+
+interface Visit {
+  name: string;
+  device: BrowserContextOptions;
+  address?: string;
+}
+
+interface Trip {
+  name: string;
+  device: BrowserContextOptions;
+  t: number;
+  kind?: FlightKind;
+}
+
+/** Open an address in a new page, run `look` on it, and print what went wrong on the page. */
+async function visit(
+  browser: Browser,
+  { name, device, address = '' }: Visit,
+  look: (page: Page) => Promise<void>,
+): Promise<void> {
+  const page = await browser.newPage(device);
+  page.on('console', (message) => {
+    if (message.type() === 'error') console.log(`  ${name}: console error: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => {
+    console.log(`  ${name}: uncaught error: ${error.message}`);
+  });
+  await page.goto(SITE + address);
+  await page.waitForFunction(() => typeof window.flightReport === 'function');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await look(page);
+  await page.close();
+}
+
+async function snap(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: `${OUT}${name}.jpg`, quality: 85 });
+}
+
+/** Frames a second, counted for two seconds. */
+function frameRate(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const start = performance.now();
+        let frames = 0;
+        function count(now: number): void {
+          if (now - start > 2000) {
+            resolve(frames / 2);
+            return;
+          }
+          frames++;
+          requestAnimationFrame(count);
+        }
+        requestAnimationFrame(count);
+      }),
+  );
+}
+
+/** Board a little before t, fly up to it with the controls faded, and take the picture. */
+async function fly(browser: Browser, { name, device, t, kind = 'preview' }: Trip): Promise<void> {
+  const address = `?flight=${kind}&at=${Math.max(0, t - 4)}`;
+  await visit(browser, { name, device, address }, async (page) => {
+    await page.getByTestId('pass-board').click();
+    await page.waitForFunction(() => window.flightReport!().mode === 'fly');
+    const fps = await frameRate(page);
+    await page.evaluate(() => document.body.classList.add('idle'));
+    await page.waitForFunction((at) => window.flightReport!().t >= at, t);
+    await snap(page, name);
+    const r = await page.evaluate(() => window.flightReport!());
+    console.log(
+      `${name}: ${fps} fps, ${r.phase}, ${r.song ?? 'no song'} (${r.score}), ${r.picture}`,
+    );
+  });
+}
+
+/** The latest moment of the full flight that plays the song with the longest title. */
+function longestTitle(): number {
+  const flight = createFlight('full');
+  const longest = TRACKS.reduce((a, b) => (b.title.length > a.title.length ? b : a));
+  let t = flight.duration - 60;
+  while (t > 0 && TRACKS[songAt(t, flight.at(t).sky).i] !== longest) t -= 10;
+  return t;
+}
+
+async function shootAll(browser: Browser): Promise<void> {
+  for (const t of MOMENTS) await fly(browser, { name: `flight-${t}`, device: desktop, t });
+  await visit(browser, { name: 'gate', device: desktop }, async (page) => {
+    await snap(page, 'gate');
+    await page.getByTestId('pass-credits-toggle').click();
+    await snap(page, 'credits');
+  });
+  await fly(browser, {
+    name: 'dusk-longest-title',
+    device: desktop,
+    t: longestTitle(),
+    kind: 'full',
+  });
+  await visit(browser, { name: 'landed', device: desktop, address: '?at=178' }, async (page) => {
+    await page.getByTestId('pass-board').click();
+    await page.getByTestId('pass-arrived').waitFor();
+    await page.waitForFunction(() => {
+      const pass = document.querySelector('#pass');
+      const still = document.getAnimations().every((a) => a.playState === 'finished');
+      return pass && getComputedStyle(pass).opacity === '1' && still;
+    });
+    await snap(page, 'landed');
+  });
+  await visit(browser, { name: 'phone-gate', device: phone }, (page) => snap(page, 'phone-gate'));
+  await fly(browser, { name: 'phone-flight', device: phone, t: 80 });
+}
+
+const only = process.argv.slice(2).map(Number);
+if (only.some((t) => !(t >= 0 && t < 180)))
+  throw new Error('Give times in the preview, in seconds (0 to 179).');
+mkdirSync(OUT, { recursive: true });
+
+const server = await createServer({
+  root: ROOT,
+  logLevel: 'warn',
+  server: { port: PORT, strictPort: true, hmr: false },
+});
+let browser: Browser | undefined;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--use-angle=metal', '--enable-gpu', '--mute-audio'],
+  });
+  for (const t of only) await fly(browser, { name: `flight-${t}`, device: desktop, t });
+  if (only.length === 0) await shootAll(browser);
+  console.log(`Pictures are in ${OUT}`);
+} finally {
+  await browser?.close();
+  await server.close();
+}

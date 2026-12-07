@@ -1,0 +1,160 @@
+import type { EventName, FlightState, Levels, ScoreSource, Sound, Track } from '../types.ts';
+import { VOICE_FILE } from '../voice.ts';
+import { createEngine } from './engine.ts';
+import type { Engine } from './engine.ts';
+import { Library, fetchAudio } from './library.ts';
+
+/** Seconds to plan ahead; browsers run hidden tabs' timers only about once a second. */
+const AHEAD = 0.15;
+const AHEAD_HIDDEN = 1.6;
+
+/** Turns sound on. If the browser does not answer, goes on without: it may still come on later. */
+async function wake(ctx: AudioContext): Promise<void> {
+  const patience = new Promise<void>((resolve) => {
+    setTimeout(resolve, 400);
+  });
+  await Promise.race([ctx.resume().catch(() => {}), patience]);
+}
+
+/** What there is once sound has started. */
+interface Player {
+  ctx: AudioContext;
+  engine: Engine;
+}
+
+class LiveSound implements Sound {
+  private readonly library = new Library();
+  private levels: Levels = { music: 0.8, cabin: 0.8 };
+  private player: Player | null = null;
+  private starting: Promise<void> | null = null;
+  /** The latest. */
+  private state: FlightState | null = null;
+  private paused = false;
+  /** Faded out, about to jump. */
+  private seeking = false;
+  private seekTimer = 0;
+  private suspendTimer = 0;
+
+  start(state: FlightState): Promise<void> {
+    this.state = state;
+    if (this.player) return this.wakeUp(this.player);
+    this.paused = false;
+    this.starting ??= this.open(state).finally(() => {
+      this.starting = null;
+    });
+    return this.starting;
+  }
+
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    if (this.player) this.quiet(this.player);
+  }
+
+  resume(): void {
+    if (this.player) void this.wakeUp(this.player);
+  }
+
+  update(state: FlightState): void {
+    this.state = state;
+    if (!this.paused && !this.seeking) this.player?.engine.update(state);
+  }
+
+  event(name: EventName): void {
+    if (!this.paused && !this.seeking) this.player?.engine.event(name);
+  }
+
+  seek(state: FlightState): void {
+    this.state = state;
+    if (!this.player) return;
+    const { ctx, engine } = this.player;
+    if (ctx.state === 'running') engine.fadeTo(0, 0.018);
+    this.seeking = true;
+    clearTimeout(this.seekTimer);
+    this.seekTimer = window.setTimeout(() => this.jump(ctx, engine), 110);
+  }
+
+  finish(): void {
+    if (!this.seeking) this.player?.engine.finale();
+  }
+
+  setLevels(levels: Partial<Levels>): void {
+    this.levels = { ...this.levels, ...levels };
+    this.player?.engine.setLevels(this.levels);
+  }
+
+  playing(): Track | null {
+    return this.player?.engine.playing() ?? null;
+  }
+
+  score(): ScoreSource | null {
+    return this.player?.engine.score() ?? null;
+  }
+
+  /** The audio context must be made before any await, while the click still counts. */
+  private async open(state: FlightState): Promise<void> {
+    const ctx = new AudioContext();
+    try {
+      await wake(ctx);
+      const engine = createEngine(ctx, {
+        state: this.state ?? state,
+        tracks: { get: (i) => this.library.get(i, ctx) },
+      });
+      engine.setLevels(this.levels);
+      this.player = { ctx, engine };
+      void this.loadVoice(this.player);
+      if (this.paused) this.quiet(this.player);
+    } catch (error) {
+      void ctx.close();
+      throw error;
+    }
+    this.pump();
+    setInterval(() => this.pump(), 25);
+    document.addEventListener('visibilitychange', () => this.pump());
+  }
+
+  private pump(): void {
+    if (!this.player || this.paused || this.seeking) return;
+    const { ctx, engine } = this.player;
+    if (ctx.state === 'running') engine.pump(document.hidden ? AHEAD_HIDDEN : AHEAD);
+  }
+
+  private async loadVoice({ ctx, engine }: Player): Promise<void> {
+    try {
+      engine.setVoice(await ctx.decodeAudioData(await fetchAudio(VOICE_FILE)));
+    } catch {
+      // the captain stays silent
+    }
+  }
+
+  private async wakeUp({ ctx, engine }: Player): Promise<void> {
+    this.paused = false;
+    clearTimeout(this.suspendTimer);
+    await wake(ctx);
+    if (this.paused) return;
+    if (!this.seeking) engine.fadeTo(1, 0.09);
+    this.pump();
+  }
+
+  /** Fades out, then stops the clock. */
+  private quiet({ ctx, engine }: Player): void {
+    engine.fadeTo(0, 0.045);
+    clearTimeout(this.suspendTimer);
+    this.suspendTimer = window.setTimeout(() => {
+      if (this.paused) void ctx.suspend();
+    }, 260);
+  }
+
+  private jump(ctx: AudioContext, engine: Engine): void {
+    this.seeking = false;
+    if (!this.state) return;
+    engine.reset(this.state, ctx.currentTime + 0.08);
+    if (this.paused) return;
+    this.pump();
+    engine.fadeTo(1, 0.07);
+  }
+}
+
+export function createSound(): Sound {
+  return new LiveSound();
+}

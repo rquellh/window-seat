@@ -9,19 +9,27 @@ through the clouds, dusk over the coast.
 
 ## Run it
 
-    python3 serve.py
+Needs Node 24. Run `npm install` once, then:
 
-Then open http://localhost:8000. There is no build step.
+    npm start
 
-## Test it
+and open http://localhost:8000.
 
-Needs Node 22+, Python 3 and Google Chrome on a Mac. Screenshots go to `test/out/`.
+## Check it
 
-    node test/quick.mjs    # under a minute: jumps through the flight taking screenshots
-    node test/flight.mjs   # about 4 minutes: a whole preview flight, controls included
-    node test/sound.mjs    # about a minute: loudness of the music and cabin through the flight
+The browser and sound tests also need Google Chrome. GitHub runs all of these on every pull request.
+
+    npm test              # unit and integration tests: seconds
+    npm run test:e2e      # real Chrome, desktop and phone
+    npm run test:sound    # loudness of the music and cabin through the flight
+    npm run lint          # oxlint, with Cloudflare's anti-slop rules
+    npm run format        # oxfmt; format:check only checks
+    npm run build         # type-check and build into dist/
+    npm run shots         # screenshots to look at, in tests/out/shots (on a Mac)
+
+Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` for the long one.
 
 ## Voice
 
-The captain's voice (`site/voice.wav`) is a macOS system voice used as a placeholder.
+The captain's voice (`public/voice.wav`) is a macOS system voice used as a placeholder.
 Replace it before releasing this publicly.

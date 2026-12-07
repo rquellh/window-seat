@@ -1,0 +1,133 @@
+/** The flight as a pure function of time, shared by picture and sound. */
+import { clamp, mix, smoothstep } from './math.ts';
+import type { Flight, FlightEvent, FlightKind, FlightState, Phase } from './types.ts';
+
+const PHASES: Phase[] = [
+  'boarding',
+  'taxi',
+  'roll',
+  'cloud',
+  'climb',
+  'cruise',
+  'turbulence',
+  'cruise2',
+  'descent',
+  'final',
+  'rollout',
+];
+
+/** When each phase starts, in seconds, then the end. */
+const PLANS: Record<FlightKind, number[]> = {
+  preview: [0, 18, 27, 39, 56, 66, 84, 96, 120, 148, 168, 180],
+  full: [0, 60, 110, 132, 175, 300, 1200, 1250, 2100, 2500, 2662, 2700],
+};
+
+/** The value at the start of each phase, then at the end; eased between. */
+const KEYS = {
+  alt: [0, 0, 0, 600, 9000, 16000, 27000, 27000, 27000, 4500, 0, 0],
+  speed: [0, 0, 0.08, 0.4, 0.6, 0.8, 1, 1, 1, 0.6, 0.35, 0],
+  pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, -2, 3, 0],
+  engine: [0.12, 0.15, 0.3, 1, 0.8, 0.6, 0.42, 0.42, 0.42, 0.28, 0.3, 0.08],
+  rain: [1, 1, 1, 0.9, 0, 0, 0, 0, 0, 0, 0, 0],
+  sun: [0, 0.02, 0.04, 0.06, 0.1, 0.16, 0.35, 0.4, 0.55, 0.8, 0.95, 1],
+  music: [0.3, 0.3, 0.3, 0.05, 0.12, 1, 1, 1, 1, 0.9, 0.85, 0.6],
+};
+
+/** Seconds it takes to come out of the top of the cloud. */
+const EMERGE = 1.8;
+
+/** The takeoff roll, with the nose coming up at its end. */
+function roll(k: number) {
+  const lift = clamp((k - 0.8) / 0.2);
+  return {
+    speed: 0.08 + 0.32 * k,
+    alt: 600 * lift ** 2,
+    pitch: 10 * lift,
+    engine: 0.3 + 0.7 * clamp(k * 3),
+    music: 0.3 - 0.25 * clamp(k * 2),
+  };
+}
+
+/** How deep in cloud. The deck lies between 3000 and 9000 ft leaving Atlanta, and is only wisps by Savannah. */
+function cloudAt(phase: Phase, k: number, sky: number): number {
+  if (phase === 'cloud') return clamp(k / 0.25);
+  if (phase === 'climb') return clamp(1 - sky / EMERGE);
+  if (phase === 'descent') return 0.35 * Math.sin(Math.PI * k) ** 4;
+  return 0;
+}
+
+function aboveAt(phase: Phase, k: number, sky: number): number {
+  if (phase === 'climb') return clamp(sky / EMERGE);
+  if (phase === 'cruise' || phase === 'turbulence' || phase === 'cruise2') return 1;
+  if (phase === 'descent') return clamp(1 - k * 2);
+  return 0;
+}
+
+function turbulenceAt(phase: Phase, k: number): number {
+  if (phase === 'turbulence') return Math.sin(Math.PI * k);
+  if (phase === 'cloud') return 0.35 * Math.sin(Math.PI * k);
+  return phase === 'final' ? 0.12 : 0;
+}
+
+function bankAt(phase: Phase, k: number): number {
+  if (phase === 'climb') return 9 * Math.sin(Math.PI * k);
+  if (phase === 'final') return 11 * Math.sin(Math.PI * clamp(k * 1.6)) ** 2;
+  return 0;
+}
+
+export function createFlight(kind: FlightKind): Flight {
+  const starts = PLANS[kind];
+  const startOf = (phase: Phase): number => starts[PHASES.indexOf(phase)]!;
+  const duration = starts.at(-1)!;
+  const breakthrough = startOf('climb');
+  const events: FlightEvent[] = [
+    { name: 'welcome', t: 5 },
+    { name: 'chime', t: startOf('taxi') },
+    { name: 'takeoff', t: startOf('roll') },
+    { name: 'liftoff', t: startOf('cloud') },
+    { name: 'breakthrough', t: breakthrough },
+    { name: 'level', t: mix(startOf('cruise'), startOf('turbulence'), 0.3) },
+    { name: 'turbulence', t: startOf('turbulence') },
+    { name: 'smooth', t: startOf('cruise2') },
+    { name: 'descent', t: startOf('descent') },
+    { name: 'gear', t: startOf('final') },
+    { name: 'touchdown', t: startOf('rollout') },
+    { name: 'arrive', t: duration },
+  ];
+
+  function at(time: number): FlightState {
+    const t = clamp(time, 0, duration);
+    let i = 0;
+    while (i < PHASES.length - 1 && t >= starts[i + 1]!) i++;
+    const phase = PHASES[i]!;
+    const k = clamp((t - starts[i]!) / (starts[i + 1]! - starts[i]!));
+    const sky = t - breakthrough;
+    const key = (values: number[]): number => mix(values[i]!, values[i + 1]!, smoothstep(0, 1, k));
+    const sun = key(KEYS.sun);
+    return {
+      t,
+      p: t / duration,
+      phase,
+      k,
+      alt: key(KEYS.alt),
+      speed: key(KEYS.speed),
+      pitch: key(KEYS.pitch),
+      engine: key(KEYS.engine),
+      rain: key(KEYS.rain),
+      sun,
+      music: phase === 'climb' ? 0.12 + 0.88 * clamp(sky / EMERGE) : key(KEYS.music),
+      ...(phase === 'roll' && roll(k)),
+      cloud: cloudAt(phase, k, sky),
+      above: aboveAt(phase, k, sky),
+      deckOpen: phase === 'cruise2' ? k : Number(t >= startOf('descent')),
+      turb: turbulenceAt(phase, k),
+      bank: bankAt(phase, k),
+      sky,
+      gear: phase === 'final' ? k > 0.02 : t < startOf('cloud') || phase === 'rollout',
+      belt: t < startOf('cruise') || phase === 'turbulence' || t >= startOf('descent'),
+      lights: clamp((sun - 0.4) / 0.4),
+    };
+  }
+
+  return { duration, events, at };
+}

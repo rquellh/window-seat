@@ -1,3 +1,4 @@
 .DS_Store
-test/out/
-site/test-page.html
+node_modules/
+tests/out/
+dist/
