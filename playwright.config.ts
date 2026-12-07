@@ -1,0 +1,42 @@
+import { defineConfig, devices } from '@playwright/test';
+import type { ReporterDescription } from '@playwright/test';
+
+const PORT = 8010;
+const SITE = `http://127.0.0.1:${PORT}/`;
+
+// On GitHub's machines there is no GPU, so Chrome draws in software, and slowly.
+const CI = Boolean(process.env.CI);
+const slower = CI ? 3 : 1;
+const graphics = CI
+  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+  : ['--use-angle=metal', '--enable-gpu'];
+// the installed Chrome: there is no browser to download
+const chrome = { channel: 'chrome', launchOptions: { args: [...graphics, '--mute-audio'] } };
+
+const reporter: ReporterDescription[] = [
+  ['list'],
+  ['html', { outputFolder: 'tests/out/report', open: 'never' }],
+];
+if (CI) reporter.push(['github']);
+
+export default defineConfig({
+  outputDir: 'tests/out/results',
+  reporter,
+  forbidOnly: CI,
+  retries: CI ? 2 : 0,
+  timeout: 60_000 * slower,
+  expect: { timeout: 10_000 * slower },
+  workers: 1, // each test needs the GPU to itself
+  use: { baseURL: SITE, trace: 'retain-on-failure' },
+  // Vite allows one server a project unless told otherwise; the site itself may be running on port 8000.
+  webServer: { command: `npx vite --port ${PORT} --strictPort --bypass-lock`, url: SITE },
+  projects: [
+    {
+      name: 'desktop',
+      testDir: 'tests/e2e',
+      use: { ...chrome, viewport: { width: 1280, height: 800 } },
+    },
+    { name: 'phone', testDir: 'tests/e2e', use: { ...devices['Pixel 7'], ...chrome } },
+    { name: 'sound', testDir: 'tests/sound', timeout: 240_000 * slower, use: chrome },
+  ],
+});

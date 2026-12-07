@@ -1,0 +1,106 @@
+/** Renders the preview flight's sound faster than real time, and measures it. Runs in the browser. */
+import { createFlight } from '../../src/flight.ts';
+import { TRACKS } from '../../src/music.ts';
+import { createEngine } from '../../src/sound/engine.ts';
+import type { Levels } from '../../src/types.ts';
+import { VOICE_FILE } from '../../src/voice.ts';
+
+const RATE = 48000;
+const WINDOW = RATE / 100;
+
+// K-weighting (ITU-R BS.1770, at 48 kHz): how loud people find each pitch
+type Filter = [b0: number, b1: number, b2: number, a1: number, a2: number];
+const SHELF: Filter = [
+  1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585,
+];
+const HIGHPASS: Filter = [1, -2, 1, -1.99004745483398, 0.99007225036621];
+
+export interface RenderOptions {
+  seconds: number;
+  levels: Levels;
+  /** False is a browser that could not load the songs. */
+  recordings: boolean;
+  /** Whether the captain speaks. */
+  captain: boolean;
+}
+
+export interface Rendered {
+  /** The highest sample; clipping starts at 1. */
+  peak: number;
+  /** How many samples are not numbers. */
+  broken: number;
+  errors: string[];
+  /** Loudness power in each hundredth of a second. */
+  power: number[];
+}
+
+async function load(ctx: BaseAudioContext, file: string): Promise<AudioBuffer> {
+  const response = await fetch(file);
+  return ctx.decodeAudioData(await response.arrayBuffer());
+}
+
+function filter(x: Float32Array, [b0, b1, b2, a1, a2]: Filter): Float32Array {
+  const y = new Float32Array(x.length);
+  let p = 0;
+  let q = 0;
+  for (const [i, v] of x.entries()) {
+    const out = b0 * v + p;
+    p = b1 * v - a1 * out + q;
+    q = b2 * v - a2 * out;
+    y[i] = out;
+  }
+  return y;
+}
+
+function measure(buffer: AudioBuffer, seconds: number): Omit<Rendered, 'errors'> {
+  let peak = 0;
+  let broken = 0;
+  const power = Array.from({ length: seconds * 100 }, () => 0);
+  for (const x of [buffer.getChannelData(0), buffer.getChannelData(1)]) {
+    const heard = filter(filter(x, SHELF), HIGHPASS);
+    for (const [i, v] of x.entries()) {
+      if (Number.isFinite(v)) peak = Math.max(peak, Math.abs(v));
+      else broken++;
+      power[Math.floor(i / WINDOW)]! += heard[i]! ** 2 / WINDOW;
+    }
+  }
+  return { peak, broken, power };
+}
+
+export async function renderInPage(options: RenderOptions): Promise<Rendered> {
+  const { seconds, levels, recordings, captain } = options;
+  const ctx = new OfflineAudioContext(2, RATE * seconds, RATE);
+  const files = recordings ? TRACKS.slice(0, 2).map((track) => track.file) : [];
+  const songs = await Promise.all(files.map((file) => load(ctx, file)));
+  const flight = createFlight('preview');
+  const engine = createEngine(ctx, {
+    seed: 7, // the same sound every time
+    state: flight.at(0),
+    tracks: { get: (i) => recordings && (songs[i] ?? null) },
+  });
+  engine.setLevels(levels);
+  if (captain) engine.setVoice(await load(ctx, VOICE_FILE));
+
+  // the app's loop, ten times a second
+  const events = [...flight.events];
+  const errors: string[] = [];
+  const step = (t: number): void => {
+    while (events[0] && events[0].t <= t) engine.event(events.shift()!.name);
+    engine.update(flight.at(t));
+    engine.pump(0.25);
+  };
+  const stepAt = async (t: number): Promise<void> => {
+    await ctx.suspend(t);
+    try {
+      step(t);
+    } catch (error) {
+      errors.push(error instanceof Error ? (error.stack ?? error.message) : String(error));
+    }
+    await ctx.resume();
+  };
+  step(0);
+  const steps = Array.from({ length: seconds * 10 - 1 }, (_, n) => stepAt((n + 1) / 10));
+  const buffer = await ctx.startRendering();
+  await Promise.all(steps);
+  return { ...measure(buffer, seconds), errors };
+}
