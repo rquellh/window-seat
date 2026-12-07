@@ -29,7 +29,8 @@ The browser and sound tests also need Google Chrome. GitHub runs all of these on
 
 Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` for the long one.
 
-## Voice
+## License
 
-The captain's voice (`public/voice.wav`) is a macOS system voice used as a placeholder.
-Replace it before releasing this publicly.
+The code is under the [Apache License 2.0](LICENSE). The songs in `public/music` are not: each keeps its artist's license,
+listed in `src/music.ts` and on the start card. The captain's voice was made with
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open-source speech model.
