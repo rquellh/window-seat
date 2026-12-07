@@ -43,7 +43,7 @@ export function fillBumps(
   { w, base, height, seed, step }: Bumps,
 ): void {
   const random = createRandom(seed);
-  const bumps: { x: number; h: number; r: number }[] = [];
+  const bumps: Array<{ x: number; h: number; r: number }> = [];
   for (let x = 0; x < w; x += step * (0.5 + random())) {
     const h = height * (0.45 + 0.55 * noise((x / w) * 256, seed) + 0.25 * (random() - 0.5));
     bumps.push({ x, h, r: step * (0.6 + random() * 0.9) });
@@ -77,7 +77,9 @@ export interface WindowRow {
 export function paintWindows(ctx: Context, random: Random, row: WindowRow): void {
   ctx.fillStyle = row.color;
   for (let x = row.from; x < row.to; x += row.gap) {
-    if (random() < row.lit) ctx.fillRect(x, row.y, row.size, row.size * 1.2);
+    if (random() < row.lit) {
+      ctx.fillRect(x, row.y, row.size, row.size * 1.2);
+    }
   }
 }
 
@@ -110,7 +112,9 @@ export function paintJet(ctx: Context, x: number, scale: number, tail: string): 
   ctx.quadraticCurveTo(0.07, -0.04, 0.05, -0.062);
   ctx.fill();
   ctx.fillStyle = 'rgba(255,214,150,.9)';
-  for (let i = 0; i < 24; i++) ctx.fillRect(0.19 + i * 0.0215, -0.088, 0.009, 0.011);
+  for (let i = 0; i < 24; i++) {
+    ctx.fillRect(0.19 + i * 0.0215, -0.088, 0.009, 0.011);
+  }
   // Cockpit, wing, engine, tailplane.
   fillPolygon(ctx, '#2b3038', [0.082, -0.095, 0.1, -0.103, 0.125, -0.103, 0.122, -0.09]);
   fillPolygon(ctx, '#6d737b', [0.36, -0.05, 0.56, -0.05, 0.7, -0.028, 0.66, -0.024]);

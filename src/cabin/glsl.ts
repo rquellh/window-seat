@@ -8,7 +8,9 @@ import { PANE_Z, SEAT, TRAY, TRAY_Y, WINDOW } from './layout.ts';
 /** A number as GLSL writes it. */
 export function float(value: number): string {
   let text = String(Number(value.toFixed(5)));
-  if (!text.includes('.')) text += '.';
+  if (!text.includes('.')) {
+    text += '.';
+  }
   return text.startsWith('-') ? `(${text})` : text;
 }
 

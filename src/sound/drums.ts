@@ -13,7 +13,9 @@ export class Drums {
 
   kick(t: number, velocity: number): void {
     const { studio, mixer } = this;
-    if (!studio.hasRoom('essential')) return;
+    if (!studio.hasRoom('essential')) {
+      return;
+    }
     const tone = studio.tone('sine', 125, t);
     tone.frequency.exponentialRampToValueAtTime(52, t + 0.075);
     tone.frequency.exponentialRampToValueAtTime(44, t + 0.3);
@@ -54,7 +56,9 @@ export class Drums {
       q: 0.5,
       attack: 0.001,
     });
-    if (!studio.hasRoom('melody')) return;
+    if (!studio.hasRoom('melody')) {
+      return;
+    }
     const skin = studio.tone('triangle', 215, t);
     skin.frequency.exponentialRampToValueAtTime(168, t + 0.07);
     const level = studio.gain(0, mixer.drums);
@@ -65,7 +69,9 @@ export class Drums {
 
   rim(time: number, velocity: number): void {
     const { studio, mixer } = this;
-    if (!studio.hasRoom('melody')) return;
+    if (!studio.hasRoom('melody')) {
+      return;
+    }
     const t = time + 0.014;
     const click = studio.tone('triangle', 1650, t);
     const wood = studio.tone('sine', 520, t);
@@ -111,7 +117,9 @@ export class Drums {
   /** Half a heartbeat. */
   thud(t: number, velocity: number): void {
     const { studio } = this;
-    if (!studio.hasRoom('essential')) return;
+    if (!studio.hasRoom('essential')) {
+      return;
+    }
     const tone = studio.tone('sine', 66, t);
     tone.frequency.exponentialRampToValueAtTime(46, t + 0.16);
     const level = studio.gain(0, this.mixer.score);

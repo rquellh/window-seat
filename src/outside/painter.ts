@@ -1,4 +1,3 @@
-/** Paints the view in shaders: sky, cloud and ground, a bit smoother with every frame. */
 import {
   Camera,
   HalfFloatType,
@@ -16,6 +15,8 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { Data3DTexture, Texture, WebGLRenderer } from 'three';
+/** Paints the view in shaders: sky, cloud and ground, a bit smoother with every frame. */
+import { must } from '../must.ts';
 import type { Area, PageSize } from './framing.ts';
 import { createMaterial } from './material.ts';
 import type { Quality } from './quality.ts';
@@ -129,12 +130,12 @@ export class Painter {
     this.#frame++;
     const { uFrame, uJitter, uPixel } = this.#uniforms;
     uFrame.value = this.#frame % 64;
-    const [x, y] = JITTER[this.#frame % JITTER.length]!;
+    const [x, y] = must(JITTER[this.#frame % JITTER.length]);
     uJitter.value.set(x * 2 * uPixel.value.x, y * 2 * uPixel.value.y);
     return this.#frame;
   }
 
-  paint(aloft: boolean, windows: Area[]): void {
+  paint(aloft: boolean, windows: Array<Area>): void {
     const uniforms = this.#uniforms;
     uniforms.uBlend.value = aloft ? 0.06 : 0.16;
     if (this.#fresh > 0) {
@@ -159,7 +160,7 @@ export class Painter {
   }
 
   /** Paints only what shows through the windows. */
-  #paintWindows(material: ShaderMaterial, target: WebGLRenderTarget, windows: Area[]): void {
+  #paintWindows(material: ShaderMaterial, target: WebGLRenderTarget, windows: Array<Area>): void {
     const { width, height } = target;
     target.scissorTest = true;
     for (const { left, right, bottom, top } of windows) {

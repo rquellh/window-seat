@@ -1,4 +1,5 @@
 /** Noise and echoes, made once when the sound starts. */
+import { must } from '../must.ts';
 import type { Random } from './random.ts';
 
 const TAU = Math.PI * 2;
@@ -13,7 +14,9 @@ function makeBuffer(
 ): AudioBuffer {
   const rate = ctx.sampleRate;
   const buffer = ctx.createBuffer(channels, Math.floor(seconds * rate), rate);
-  for (let c = 0; c < channels; c++) fill(buffer.getChannelData(c), rate);
+  for (let c = 0; c < channels; c++) {
+    fill(buffer.getChannelData(c), rate);
+  }
   return buffer;
 }
 
@@ -26,7 +29,7 @@ function makeLoop(ctx: BaseAudioContext, buffer: AudioBuffer, seconds: number): 
     const data = buffer.getChannelData(c);
     for (let i = 0; i < overlap; i++) {
       const k = i / overlap;
-      data[i] = data[i]! * Math.sqrt(k) + data[length + i]! * Math.sqrt(1 - k);
+      data[i] = must(data[i]) * Math.sqrt(k) + must(data[length + i]) * Math.sqrt(1 - k);
     }
     loop.getChannelData(c).set(data.subarray(0, length));
   }
@@ -81,7 +84,8 @@ function rainfall(random: Random, seconds: number): Fill {
       const level = 0.012 + 0.06 * random.next() ** 5;
       const decay = 60 + random.next() * 200;
       for (let i = 0; i < 1400; i++) {
-        data[start + i]! += level * Math.exp(-i / decay) * Math.sin((TAU * pitch * i) / rate);
+        data[start + i] =
+          must(data[start + i]) + level * Math.exp(-i / decay) * Math.sin((TAU * pitch * i) / rate);
       }
     }
   };
@@ -103,18 +107,22 @@ function addThroat(random: Random, basePitch: number, data: Float32Array, rate: 
       nextSyllable =
         i + rate * (random.chance(0.12) ? random.between(0.5, 1.6) : random.between(0.1, 0.24));
       target = random.chance(0.2) ? 0 : random.between(0.4, 1);
-      if (nextSyllable - i > rate * 0.45) target = 0;
+      if (nextSyllable - i > rate * 0.45) {
+        target = 0;
+      }
       const vowel = random.between(330, 720);
       resonance = 1.94 * Math.cos((TAU * vowel) / rate);
       bend = random.between(0.9, 1.15);
     }
     level += (target - level) * 0.0007;
     wave += (pitch * bend) / rate;
-    if (wave > 1) wave--;
+    if (wave > 1) {
+      wave--;
+    }
     const y = (wave - 0.5) * level * 0.05 + resonance * y1 - 0.941 * y2;
     y2 = y1;
     y1 = y;
-    data[i]! += y * 0.012;
+    data[i] = must(data[i]) + y * 0.012;
   }
 }
 
@@ -127,7 +135,7 @@ function recordDust(random: Random, seconds: number): Fill {
       const level = loud ? random.between(0.25, 0.5) : random.between(0.03, 0.16);
       const decay = random.between(4, loud ? 22 : 10);
       for (let i = 0; i < 160; i++) {
-        data[start + i]! += level * Math.exp(-i / decay) * random.noise();
+        data[start + i] = must(data[start + i]) + level * Math.exp(-i / decay) * random.noise();
       }
     }
   };
@@ -141,10 +149,14 @@ export function createSamples(ctx: BaseAudioContext, random: Random) {
   const hall = echo(random, { decay: 1.15, bright: 0.85, dark: 0.22, gap: 0.025 });
   const cabin = echo(random, { decay: 8, bright: 0.5, dark: 0.15, gap: 0.004 });
   const white: Fill = (data) => {
-    for (let i = 0; i < data.length; i++) data[i] = random.noise();
+    for (let i = 0; i < data.length; i++) {
+      data[i] = random.noise();
+    }
   };
   const murmur: Fill = (data, rate) => {
-    for (const pitch of [105, 150, 205]) addThroat(random, pitch, data, rate);
+    for (const pitch of [105, 150, 205]) {
+      addThroat(random, pitch, data, rate);
+    }
   };
   return {
     /** Echoes of a dark room, a long bright hall, and the cabin. */

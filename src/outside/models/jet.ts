@@ -17,7 +17,7 @@ const RADIUS = 1.9;
 const Y = 3.9;
 
 /** The fuselage's shape from the nose back: distance, radius. */
-const PROFILE: [number, number][] = [
+const PROFILE: Array<[number, number]> = [
   [0, 0],
   [0.4, 0.5],
   [1.2, 1.05],
@@ -60,7 +60,9 @@ function fuselage(): BufferGeometry {
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const along = position.getY(i);
-    if (along > 22) position.setZ(i, position.getZ(i) + (along - 22) * (along - 22) * 0.0095);
+    if (along > 22) {
+      position.setZ(i, position.getZ(i) + (along - 22) * (along - 22) * 0.0095);
+    }
   }
   geometry.computeVertexNormals();
   return geometry;

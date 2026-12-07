@@ -43,7 +43,7 @@ interface LightsOptions {
 
 export function createLights(
   uniforms: Uniforms,
-  lamps: Lamp[],
+  lamps: Array<Lamp>,
   { far, repeat = 0 }: LightsOptions,
 ): Lights {
   const lights = lamps.flatMap(({ color, strength }) => [...color, strength]);
@@ -72,20 +72,24 @@ export function createLights(
 }
 
 /** One town's lights: half scattered, half along two roads. */
-function townLamps(random: () => number): Lamp[] {
+function townLamps(random: () => number): Array<Lamp> {
   const centerX = random() * WORLD_REPEAT;
-  const centerZ = 2200 + random() ** 1.1 * 22000;
+  const centerZ = 2200 + random() ** 1.1 * 22_000;
   const spread = 200 + random() * 700;
   const count = Math.floor(25 + random() * 95);
   const turn = random() * 3.14;
-  const lamps: Lamp[] = [];
+  const lamps: Array<Lamp> = [];
   for (let i = 0; i < count; i++) {
     const out = random() ** 1.6 * spread;
     const angle = random() * 6.28;
     const x = Math.cos(angle) * out;
     let z = Math.sin(angle) * out * 0.7;
-    if (i % 4 === 1) z = 0;
-    if (i % 4 === 3) z = x * 0.3;
+    if (i % 4 === 1) {
+      z = 0;
+    }
+    if (i % 4 === 3) {
+      z = x * 0.3;
+    }
     const at: Vec3 = [
       centerX + x * Math.cos(turn) - z * Math.sin(turn),
       2,
@@ -98,13 +102,13 @@ function townLamps(random: () => number): Lamp[] {
   return lamps;
 }
 
-export function townLights(): Lamp[] {
+export function townLights(): Array<Lamp> {
   const random = createRandom(99);
   return Array.from({ length: 80 }, () => townLamps(random)).flat();
 }
 
 /** Twenty small clusters nearby. */
-export function streetLights(): Lamp[] {
+export function streetLights(): Array<Lamp> {
   const random = createRandom(55);
   return Array.from({ length: 260 }, (_, i): Lamp => {
     const cluster = i % 20;
@@ -119,8 +123,8 @@ export function streetLights(): Lamp[] {
   });
 }
 
-export function runwayLights(): Lamp[] {
-  const lamps: Lamp[] = [];
+export function runwayLights(): Array<Lamp> {
+  const lamps: Array<Lamp> = [];
   for (let x = 0; x < RUNWAY_REPEAT; x += 50) {
     lamps.push({ at: [x, 0.5, 26], color: WHITE, strength: 1, size: 0.34 });
   }
@@ -134,7 +138,7 @@ export function runwayLights(): Lamp[] {
 }
 
 /** Along the river at Savannah. */
-export function waterfrontLights(): Lamp[] {
+export function waterfrontLights(): Array<Lamp> {
   const random = createRandom(12);
   return Array.from({ length: 180 }, (_, i): Lamp => ({
     at: [-1500 + i * 18 + random() * 8, 5 + random() * 2, -34],
@@ -145,7 +149,7 @@ export function waterfrontLights(): Lamp[] {
 }
 
 /** At the gate in Atlanta. */
-export function rampLights(): Lamp[] {
+export function rampLights(): Array<Lamp> {
   const masts = MASTS.map((x): Lamp => ({
     at: [x, 19.3, 91],
     color: [1, 0.9, 0.7],
@@ -168,7 +172,7 @@ export function rampLights(): Lamp[] {
 }
 
 /** At the terminal in Savannah. */
-export function savannahLights(): Lamp[] {
+export function savannahLights(): Array<Lamp> {
   const front = Array.from({ length: 6 }, (_, i): Lamp => ({
     at: [-24 + i * 9.5, 4, -9],
     color: [1, 0.8, 0.45],

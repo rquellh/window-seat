@@ -23,7 +23,7 @@ forward (left) end drops. Positive bank = right wing down, more ground shows.
 ## Rules
 
 - Everything is TypeScript: no JavaScript or Python files. `npm run lint` and `npm run format:check` must be clean, without
-  suppressions.
+  suppressions. Every rule in Cloudflare's preset is on. Where a list lookup cannot miss, use `must(list[i])`, not `list[i]!`.
 - three.js is pinned to 0.160.0, because a newer one could change the look. No addons. NoToneMapping and sRGB output;
   shaders drawn to screen end with `#include <colorspace_fragment>`.
 - Any moment must look right when jumped to directly, since the flight can be scrubbed.

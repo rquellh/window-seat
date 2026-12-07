@@ -37,7 +37,9 @@ class LiveSound implements Sound {
 
   start(state: FlightState): Promise<void> {
     this.state = state;
-    if (this.player) return this.wakeUp(this.player);
+    if (this.player) {
+      return this.wakeUp(this.player);
+    }
     this.paused = false;
     this.starting ??= this.open(state).finally(() => {
       this.starting = null;
@@ -46,36 +48,52 @@ class LiveSound implements Sound {
   }
 
   pause(): void {
-    if (this.paused) return;
+    if (this.paused) {
+      return;
+    }
     this.paused = true;
-    if (this.player) this.quiet(this.player);
+    if (this.player) {
+      this.quiet(this.player);
+    }
   }
 
   resume(): void {
-    if (this.player) void this.wakeUp(this.player);
+    if (this.player) {
+      void this.wakeUp(this.player);
+    }
   }
 
   update(state: FlightState): void {
     this.state = state;
-    if (!this.paused && !this.seeking) this.player?.engine.update(state);
+    if (!this.paused && !this.seeking) {
+      this.player?.engine.update(state);
+    }
   }
 
   event(name: EventName): void {
-    if (!this.paused && !this.seeking) this.player?.engine.event(name);
+    if (!this.paused && !this.seeking) {
+      this.player?.engine.event(name);
+    }
   }
 
   seek(state: FlightState): void {
     this.state = state;
-    if (!this.player) return;
+    if (!this.player) {
+      return;
+    }
     const { ctx, engine } = this.player;
-    if (ctx.state === 'running') engine.fadeTo(0, 0.018);
+    if (ctx.state === 'running') {
+      engine.fadeTo(0, 0.018);
+    }
     this.seeking = true;
     clearTimeout(this.seekTimer);
     this.seekTimer = window.setTimeout(() => this.jump(ctx, engine), 110);
   }
 
   finish(): void {
-    if (!this.seeking) this.player?.engine.finale();
+    if (!this.seeking) {
+      this.player?.engine.finale();
+    }
   }
 
   setLevels(levels: Partial<Levels>): void {
@@ -103,7 +121,9 @@ class LiveSound implements Sound {
       engine.setLevels(this.levels);
       this.player = { ctx, engine };
       void this.loadVoice(this.player);
-      if (this.paused) this.quiet(this.player);
+      if (this.paused) {
+        this.quiet(this.player);
+      }
     } catch (error) {
       void ctx.close();
       throw error;
@@ -114,9 +134,13 @@ class LiveSound implements Sound {
   }
 
   private pump(): void {
-    if (!this.player || this.paused || this.seeking) return;
+    if (!this.player || this.paused || this.seeking) {
+      return;
+    }
     const { ctx, engine } = this.player;
-    if (ctx.state === 'running') engine.pump(document.hidden ? AHEAD_HIDDEN : AHEAD);
+    if (ctx.state === 'running') {
+      engine.pump(document.hidden ? AHEAD_HIDDEN : AHEAD);
+    }
   }
 
   private async loadVoice({ ctx, engine }: Player): Promise<void> {
@@ -131,8 +155,12 @@ class LiveSound implements Sound {
     this.paused = false;
     clearTimeout(this.suspendTimer);
     await wake(ctx);
-    if (this.paused) return;
-    if (!this.seeking) engine.fadeTo(1, 0.09);
+    if (this.paused) {
+      return;
+    }
+    if (!this.seeking) {
+      engine.fadeTo(1, 0.09);
+    }
     this.pump();
   }
 
@@ -141,15 +169,21 @@ class LiveSound implements Sound {
     engine.fadeTo(0, 0.045);
     clearTimeout(this.suspendTimer);
     this.suspendTimer = window.setTimeout(() => {
-      if (this.paused) void ctx.suspend();
+      if (this.paused) {
+        void ctx.suspend();
+      }
     }, 260);
   }
 
   private jump(ctx: AudioContext, engine: Engine): void {
     this.seeking = false;
-    if (!this.state) return;
+    if (!this.state) {
+      return;
+    }
     engine.reset(this.state, ctx.currentTime + 0.08);
-    if (this.paused) return;
+    if (this.paused) {
+      return;
+    }
     this.pump();
     engine.fadeTo(1, 0.07);
   }

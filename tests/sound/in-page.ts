@@ -1,11 +1,12 @@
-/** Renders the preview flight's sound faster than real time, and measures it. Runs in the browser. */
 import { createFlight } from '../../src/flight.ts';
 import { TRACKS } from '../../src/music.ts';
+/** Renders the preview flight's sound faster than real time, and measures it. Runs in the browser. */
+import { must } from '../../src/must.ts';
 import { createEngine } from '../../src/sound/engine.ts';
 import type { Levels } from '../../src/types.ts';
 import { VOICE_FILE } from '../../src/voice.ts';
 
-const RATE = 48000;
+const RATE = 48_000;
 const WINDOW = RATE / 100;
 
 // K-weighting (ITU-R BS.1770, at 48 kHz): how loud people find each pitch
@@ -29,9 +30,9 @@ export interface Rendered {
   peak: number;
   /** How many samples are not numbers. */
   broken: number;
-  errors: string[];
+  errors: Array<string>;
   /** Loudness power in each hundredth of a second. */
-  power: number[];
+  power: Array<number>;
 }
 
 async function load(ctx: BaseAudioContext, file: string): Promise<AudioBuffer> {
@@ -59,15 +60,19 @@ function measure(buffer: AudioBuffer, seconds: number): Omit<Rendered, 'errors'>
   for (const x of [buffer.getChannelData(0), buffer.getChannelData(1)]) {
     const heard = filter(filter(x, SHELF), HIGHPASS);
     for (const [i, v] of x.entries()) {
-      if (Number.isFinite(v)) peak = Math.max(peak, Math.abs(v));
-      else broken++;
-      power[Math.floor(i / WINDOW)]! += heard[i]! ** 2 / WINDOW;
+      if (Number.isFinite(v)) {
+        peak = Math.max(peak, Math.abs(v));
+      } else {
+        broken++;
+      }
+      power[Math.floor(i / WINDOW)] =
+        must(power[Math.floor(i / WINDOW)]) + must(heard[i]) ** 2 / WINDOW;
     }
   }
   return { peak, broken, power };
 }
 
-export async function renderInPage(options: RenderOptions): Promise<Rendered> {
+async function renderInPage(options: RenderOptions): Promise<Rendered> {
   const { seconds, levels, recordings, captain } = options;
   const ctx = new OfflineAudioContext(2, RATE * seconds, RATE);
   const files = recordings ? TRACKS.slice(0, 2).map((track) => track.file) : [];
@@ -79,13 +84,17 @@ export async function renderInPage(options: RenderOptions): Promise<Rendered> {
     tracks: { get: (i) => recordings && (songs[i] ?? null) },
   });
   engine.setLevels(levels);
-  if (captain) engine.setVoice(await load(ctx, VOICE_FILE));
+  if (captain) {
+    engine.setVoice(await load(ctx, VOICE_FILE));
+  }
 
   // the app's loop, ten times a second
   const events = [...flight.events];
-  const errors: string[] = [];
+  const errors: Array<string> = [];
   const step = (t: number): void => {
-    while (events[0] && events[0].t <= t) engine.event(events.shift()!.name);
+    while (events[0] && events[0].t <= t) {
+      engine.event(must(events.shift()).name);
+    }
     engine.update(flight.at(t));
     engine.pump(0.25);
   };
@@ -104,3 +113,11 @@ export async function renderInPage(options: RenderOptions): Promise<Rendered> {
   await Promise.all(steps);
   return { ...measure(buffer, seconds), errors };
 }
+
+declare global {
+  interface Window {
+    renderFlight: typeof renderInPage;
+  }
+}
+
+window.renderFlight = renderInPage;

@@ -9,7 +9,7 @@ const TEAL = { tail: '#1f6f78', logo: '#8fc7c2' };
 const RUST = { tail: '#b5523e', logo: '#f0c9a0' };
 const NAVY = { tail: '#27466f', logo: '#c8d4e0' };
 
-const JETS: JetSpec[] = [
+const JETS: Array<JetSpec> = [
   { x: 33, z: 50, facing: 1, ...TEAL },
   { x: 92, z: 62, facing: 1, ...RUST },
   { x: 146, z: 60, facing: -1, ...NAVY },
@@ -50,11 +50,13 @@ function addTug(model: ModelBuilder, x: number, z: number): void {
   model.box([x, 0.4, z], [2.3, 0.75, 1.4], '#e0a63a');
   model.box([x - 0.35, 1.15, z], [0.9, 0.8, 1.25], '#39424a');
   model.box([x - 0.35, 1.95, z], [1.1, 0.1, 1.4], '#e0a63a');
-  for (const side of [-1, 1]) model.wheel([x + side * 0.75, 0.36, z], 0.36, 1.5, '#15181c');
+  for (const side of [-1, 1]) {
+    model.wheel([x + side * 0.75, 0.36, z], 0.36, 1.5, '#15181c');
+  }
   model.box([x - 0.35, 2.05, z], [0.16, 0.16, 0.16], '#ffb347', GLOW.lamp);
 }
 
-function addBaggageCart(model: ModelBuilder, x: number, z: number, bags: string[]): void {
+function addBaggageCart(model: ModelBuilder, x: number, z: number, bags: Array<string>): void {
   model.box([x, 0.45, z], [2.6, 0.16, 1.5], '#3a4046');
   model.box([x, 2.15, z], [2.7, 0.1, 1.6], '#4b5259');
   for (const along of [-1, 1]) {
@@ -77,7 +79,9 @@ function addFuelTruck(model: ModelBuilder): void {
   const tank = new CylinderGeometry(1.1, 1.1, 5.4, 18);
   model.add(tank, '#c4c9cb', place([50, 2, 39], { turn: [0, 0, Math.PI / 2] }));
   model.box([49, 0.6, 39], [8, 0.3, 1.9], '#2c3137');
-  for (const x of [45.6, 49.5, 52]) model.wheel([x, 0.5, 39], 0.5, 2, '#15181c');
+  for (const x of [45.6, 49.5, 52]) {
+    model.wheel([x, 0.5, 39], 0.5, 2, '#15181c');
+  }
 }
 
 function addRampLife(model: ModelBuilder): void {
@@ -86,7 +90,9 @@ function addRampLife(model: ModelBuilder): void {
   addBaggageCart(model, 14.6, 27, ['#3f5f86', '#a8864a', '#8b4a52']);
   addBaggageCart(model, 11.2, 27, ['#2d3640', '#b0553f', '#4d7a78', '#3f5f86']);
   addTug(model, 62, 34);
-  for (const x of [58.5, 55]) addBaggageCart(model, x, 34, ['#3f5f86', '#b0553f', '#a8864a']);
+  for (const x of [58.5, 55]) {
+    addBaggageCart(model, x, 34, ['#3f5f86', '#b0553f', '#a8864a']);
+  }
   for (const [i, x] of [13, 22.5, 30, 41, 47, 70, 81, 95, 110].entries()) {
     const z = 31 + (i % 3) * 3.2;
     model.add(new ConeGeometry(0.2, 0.62, 10), '#ea6a30', place([x, 0.33, z]));
@@ -106,7 +112,7 @@ interface Hangar {
   height: number;
 }
 
-const HANGARS: Hangar[] = [
+const HANGARS: Array<Hangar> = [
   { x: 330, z: 190, width: 90, height: 18 },
   { x: 520, z: 230, width: 70, height: 14 },
   { x: 900, z: 210, width: 110, height: 20 },
@@ -128,10 +134,14 @@ function addHangar(model: ModelBuilder, { x, z, width, height }: Hangar): void {
 
 export function buildAtlanta(): BufferGeometry {
   const model = new ModelBuilder();
-  for (const jet of JETS) addJet(model, jet);
+  for (const jet of JETS) {
+    addJet(model, jet);
+  }
   addTerminal(model);
   addTower(model);
   addRampLife(model);
-  for (const hangar of HANGARS) addHangar(model, hangar);
+  for (const hangar of HANGARS) {
+    addHangar(model, hangar);
+  }
   return model.build();
 }

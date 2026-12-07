@@ -1,4 +1,5 @@
 import { clamp } from '../math.ts';
+import { must } from '../must.ts';
 import type { EventName } from '../types.ts';
 import { CLIPS } from '../voice.ts';
 import type { Cabin } from './cabin.ts';
@@ -11,8 +12,10 @@ function loudnessGain(voice: AudioBuffer): number {
   let sum = 0;
   let count = 0;
   for (let i = 0; i < data.length; i += 5) {
-    const power = data[i]! * data[i]!;
-    if (power <= 1e-5) continue;
+    const power = must(data[i]) * must(data[i]);
+    if (power <= 1e-5) {
+      continue;
+    }
     sum += power;
     count++;
   }
@@ -59,7 +62,9 @@ export class Captain {
   /** Makes an announcement, if its recording has loaded; after the last one, if he is still talking. */
   say(name: EventName, when: number): void {
     const clip = CLIPS[name];
-    if (!this.voice || !clip) return;
+    if (!this.voice || !clip) {
+      return;
+    }
     const { studio, speaker } = this;
     const t = Math.max(when, this.talkEnd + 0.3);
     const start = t + 0.26;

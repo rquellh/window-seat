@@ -1,6 +1,7 @@
-/** Where the plane is along its flight: distance flown is a pure function of time. */
 import { createFlight } from '../flight.ts';
 import { clamp, mix, smoothstep } from '../math.ts';
+/** Where the plane is along its flight: distance flown is a pure function of time. */
+import { must } from '../must.ts';
 import type { EventName, FlightKind, FlightState } from '../types.ts';
 
 export interface Plan {
@@ -22,7 +23,8 @@ function speedOf({ speed, alt }: FlightState): number {
 
 function createPlan(kind: FlightKind): Plan {
   const flight = createFlight(kind);
-  const timeOf = (name: EventName): number => flight.events.find((event) => event.name === name)!.t;
+  const timeOf = (name: EventName): number =>
+    must(flight.events.find((event) => event.name === name)).t;
 
   const distances = [0];
   let distance = 0;
@@ -37,7 +39,7 @@ function createPlan(kind: FlightKind): Plan {
   function distanceAt(t: number): number {
     const at = clamp(t / STEP, 0, distances.length - 1.001);
     const i = Math.floor(at);
-    return mix(distances[i]!, distances[i + 1]!, at - i);
+    return mix(must(distances[i]), must(distances[i + 1]), at - i);
   }
 
   const touchdown = timeOf('touchdown');

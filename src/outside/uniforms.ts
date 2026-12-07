@@ -5,7 +5,7 @@ import type { IUniform, Texture } from 'three';
 /** How far out the wingtip is. */
 export const WINGTIP_Z = 11.4;
 /** Meters after which the land repeats. */
-export const WORLD_REPEAT = 24000;
+export const WORLD_REPEAT = 24_000;
 
 function uniform<T>(value: T): IUniform<T> {
   return { value };

@@ -38,10 +38,12 @@ async function visit(
 ): Promise<void> {
   const page = await browser.newPage(device);
   page.on('console', (message) => {
-    if (message.type() === 'error') console.log(`  ${name}: console error: ${message.text()}`);
+    if (message.type() === 'error') {
+      print(`  ${name}: console error: ${message.text()}`);
+    }
   });
   page.on('pageerror', (error) => {
-    console.log(`  ${name}: uncaught error: ${error.message}`);
+    print(`  ${name}: uncaught error: ${error.message}`);
   });
   await page.goto(SITE + address);
   await page.waitForFunction(() => typeof window.flightReport === 'function');
@@ -76,20 +78,20 @@ function frameRate(page: Page): Promise<number> {
   );
 }
 
+const print = (line: string): boolean => process.stdout.write(`${line}\n`);
+
 /** Board a little before t, fly up to it with the controls faded, and take the picture. */
 async function fly(browser: Browser, { name, device, t, kind = 'preview' }: Trip): Promise<void> {
   const address = `?flight=${kind}&at=${Math.max(0, t - 4)}`;
   await visit(browser, { name, device, address }, async (page) => {
     await page.getByTestId('pass-board').click();
-    await page.waitForFunction(() => window.flightReport!().mode === 'fly');
+    await page.waitForFunction(() => window.flightReport().mode === 'fly');
     const fps = await frameRate(page);
     await page.evaluate(() => document.body.classList.add('idle'));
-    await page.waitForFunction((at) => window.flightReport!().t >= at, t);
+    await page.waitForFunction((at) => window.flightReport().t >= at, t);
     await snap(page, name);
-    const r = await page.evaluate(() => window.flightReport!());
-    console.log(
-      `${name}: ${fps} fps, ${r.phase}, ${r.song ?? 'no song'} (${r.score}), ${r.picture}`,
-    );
+    const r = await page.evaluate(() => window.flightReport());
+    print(`${name}: ${fps} fps, ${r.phase}, ${r.song ?? 'no song'} (${r.score}), ${r.picture}`);
   });
 }
 
@@ -98,12 +100,16 @@ function longestTitle(): number {
   const flight = createFlight('full');
   const longest = TRACKS.reduce((a, b) => (b.title.length > a.title.length ? b : a));
   let t = flight.duration - 60;
-  while (t > 0 && TRACKS[songAt(t, flight.at(t).sky).i] !== longest) t -= 10;
+  while (t > 0 && TRACKS[songAt(t, flight.at(t).sky).i] !== longest) {
+    t -= 10;
+  }
   return t;
 }
 
 async function shootAll(browser: Browser): Promise<void> {
-  for (const t of MOMENTS) await fly(browser, { name: `flight-${t}`, device: desktop, t });
+  for (const t of MOMENTS) {
+    await fly(browser, { name: `flight-${t}`, device: desktop, t });
+  }
   await visit(browser, { name: 'gate', device: desktop }, async (page) => {
     await snap(page, 'gate');
     await page.getByTestId('pass-credits-toggle').click();
@@ -130,8 +136,9 @@ async function shootAll(browser: Browser): Promise<void> {
 }
 
 const only = process.argv.slice(2).map(Number);
-if (only.some((t) => !(t >= 0 && t < 180)))
+if (only.some((t) => !(t >= 0 && t < 180))) {
   throw new Error('Give times in the preview, in seconds (0 to 179).');
+}
 mkdirSync(OUT, { recursive: true });
 
 const server = await createServer({
@@ -146,9 +153,13 @@ try {
     channel: 'chrome',
     args: ['--use-angle=metal', '--enable-gpu', '--mute-audio'],
   });
-  for (const t of only) await fly(browser, { name: `flight-${t}`, device: desktop, t });
-  if (only.length === 0) await shootAll(browser);
-  console.log(`Pictures are in ${OUT}`);
+  for (const t of only) {
+    await fly(browser, { name: `flight-${t}`, device: desktop, t });
+  }
+  if (only.length === 0) {
+    await shootAll(browser);
+  }
+  print(`Pictures are in ${OUT}`);
 } finally {
   await browser?.close();
   await server.close();

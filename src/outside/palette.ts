@@ -1,6 +1,7 @@
-/** The colors of the sky, cloud, land and wing as the sun goes down. */
 import { Vector3 } from 'three';
 import { clamp } from '../math.ts';
+/** The colors of the sky, cloud, land and wing as the sun goes down. */
+import { must } from '../must.ts';
 import type { Uniforms } from './uniforms.ts';
 
 export type PaletteName =
@@ -27,15 +28,16 @@ export function hexToRgb(hex: string): Rgb {
 interface Swatch {
   name: PaletteName;
   /** At each of SUN_KEYS. */
-  dry: Vector3[];
+  dry: Array<Vector3>;
   /** Under the rain clouds at Atlanta. */
   wet: Vector3;
   /** In the flood of gold on breaking out of the cloud. */
   gold: Vector3 | null;
 }
 
-function swatch(name: PaletteName, dry: string[], wet: string, gold?: string): Swatch {
-  const vector = (hex: string): Vector3 => new Vector3(...hexToRgb(hex));
+const vector = (hex: string): Vector3 => new Vector3(...hexToRgb(hex));
+
+function swatch(name: PaletteName, dry: Array<string>, wet: string, gold?: string): Swatch {
   return { name, dry: dry.map(vector), wet: vector(wet), gold: gold ? vector(gold) : null };
 }
 
@@ -73,12 +75,19 @@ const SWATCHES = [
 export function updatePalette(uniforms: Uniforms, sun: number, wet: boolean, gold: number): void {
   const at = clamp(sun, SUN_KEYS[0], SUN_KEYS.at(-1));
   let i = 0;
-  while (i < SUN_KEYS.length - 2 && at > SUN_KEYS[i + 1]!) i++;
-  const k = (at - SUN_KEYS[i]!) / (SUN_KEYS[i + 1]! - SUN_KEYS[i]!);
+  while (i < SUN_KEYS.length - 2 && at > must(SUN_KEYS[i + 1])) {
+    i++;
+  }
+  const k = (at - must(SUN_KEYS[i])) / (must(SUN_KEYS[i + 1]) - must(SUN_KEYS[i]));
   for (const { name, dry, wet: wetColor, gold: goldColor } of SWATCHES) {
     const color = uniforms[name].value;
-    if (wet) color.copy(wetColor);
-    else color.lerpVectors(dry[i]!, dry[i + 1]!, k);
-    if (goldColor) color.lerp(goldColor, gold * (name === 'uZenith' ? 0.7 : 0.85));
+    if (wet) {
+      color.copy(wetColor);
+    } else {
+      color.lerpVectors(must(dry[i]), must(dry[i + 1]), k);
+    }
+    if (goldColor) {
+      color.lerp(goldColor, gold * (name === 'uZenith' ? 0.7 : 0.85));
+    }
   }
 }

@@ -1,5 +1,6 @@
-/** Repeatable random numbers, and smooth noise that tiles every 256 units. */
 import { mix } from '../math.ts';
+/** Repeatable random numbers, and smooth noise that tiles every 256 units. */
+import { must } from '../must.ts';
 
 export type Random = () => number;
 
@@ -7,10 +8,10 @@ export type Random = () => number;
 export function createRandom(seed: number): Random {
   let state = seed;
   return () => {
-    state = (state + 0x6d2b79f5) | 0;
+    state = (state + 0x6d_2b_79_f5) | 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
 
@@ -32,16 +33,23 @@ function addOctave(period: number, strength: number, random: Random): void {
       let ky = gridY - top;
       kx = kx * kx * (3 - 2 * kx);
       ky = ky * ky * (3 - 2 * ky);
-      const above = mix(grid[top * period + left]!, grid[top * period + right]!, kx);
-      const below = mix(grid[bottom * period + left]!, grid[bottom * period + right]!, kx);
-      table[y * NOISE_SIZE + x]! += strength * mix(above, below, ky);
+      const above = mix(must(grid[top * period + left]), must(grid[top * period + right]), kx);
+      const below = mix(
+        must(grid[bottom * period + left]),
+        must(grid[bottom * period + right]),
+        kx,
+      );
+      table[y * NOISE_SIZE + x] =
+        must(table[y * NOISE_SIZE + x]) + strength * mix(above, below, ky);
     }
   }
 }
 
 /** Call before `noise`; kept off the module's load because the picture is only a fallback. */
 export function buildNoise(): void {
-  if (table.length) return;
+  if (table.length) {
+    return;
+  }
   table = new Float32Array(NOISE_SIZE * NOISE_SIZE);
   const random = createRandom(77);
   let strength = 0.5;
@@ -55,7 +63,9 @@ export function buildNoise(): void {
     low = Math.min(low, value);
     high = Math.max(high, value);
   }
-  for (let i = 0; i < table.length; i++) table[i] = (table[i]! - low) / (high - low);
+  for (let i = 0; i < table.length; i++) {
+    table[i] = (must(table[i]) - low) / (high - low);
+  }
 }
 
 export function noise(x: number, y: number): number {
@@ -67,9 +77,9 @@ export function noise(x: number, y: number): number {
   const top = floorY & 255;
   const right = (left + 1) & 255;
   const bottom = (top + 1) & 255;
-  const a = table[top * NOISE_SIZE + left]!;
-  const b = table[top * NOISE_SIZE + right]!;
-  const c = table[bottom * NOISE_SIZE + left]!;
-  const d = table[bottom * NOISE_SIZE + right]!;
+  const a = must(table[top * NOISE_SIZE + left]);
+  const b = must(table[top * NOISE_SIZE + right]);
+  const c = must(table[bottom * NOISE_SIZE + left]);
+  const d = must(table[bottom * NOISE_SIZE + right]);
   return a + (b - a) * kx + (c - a) * ky + (a - b - c + d) * kx * ky;
 }

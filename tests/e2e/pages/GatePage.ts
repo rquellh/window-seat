@@ -32,7 +32,7 @@ export class GatePage {
   async waitForLoad(): Promise<void> {
     await expect(this.board).toBeVisible();
     await this.page.waitForFunction(() => typeof window.flightReport === 'function');
-    const mode = await this.page.evaluate(() => window.flightReport!().mode);
+    const mode = await this.page.evaluate(() => window.flightReport().mode);
     expect(mode, 'the mode before boarding').toBe('gate');
   }
 }

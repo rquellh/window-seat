@@ -1,5 +1,6 @@
-/** The picture for browsers without WebGL: the same flight, painted on a 2D canvas. */
 import { clamp } from '../math.ts';
+/** The picture for browsers without WebGL: the same flight, painted on a 2D canvas. */
+import { must } from '../must.ts';
 import type { EventName, Scene, SceneState } from '../types.ts';
 import type { Art } from './art.ts';
 import { makeScatter, paintArt } from './art.ts';
@@ -79,18 +80,22 @@ class Scene2d implements Scene {
       layout,
       art,
       scatter,
-      grain: ctx.createPattern(art.grain, 'repeat')!,
+      grain: must(ctx.createPattern(art.grain, 'repeat')),
       atlanta: makeAtlanta(scale, art.glows),
       savannah: makeSavannah(scale, art.glows),
       layers: makeLayers(layout, art),
       cabin: makeCabin(layout, art.grain),
     };
-    if (this.last) this.redraw(this.last);
+    if (this.last) {
+      this.redraw(this.last);
+    }
   }
 
   draw(s: SceneState, { time, dt, reduced }: FrameTiming): void {
     const { stage } = this;
-    if (!stage) return;
+    if (!stage) {
+      return;
+    }
     this.time = time;
     this.last = s;
     if (this.jumped) {
@@ -105,8 +110,12 @@ class Scene2d implements Scene {
   }
 
   event(name: EventName): void {
-    if (name === 'touchdown') this.motion.jolt = 1;
-    if (name === 'gear') this.motion.jolt = 0.22;
+    if (name === 'touchdown') {
+      this.motion.jolt = 1;
+    }
+    if (name === 'gear') {
+      this.motion.jolt = 0.22;
+    }
   }
 
   seek(s: SceneState): void {

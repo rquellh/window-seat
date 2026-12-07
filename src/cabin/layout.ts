@@ -24,7 +24,9 @@ export function wallZ(y: number): number {
     const above = y - 0.06;
     return 0.442 - 0.62 * above * above - 0.5 * above * above * above;
   }
-  if (y > -0.315) return 0.442;
+  if (y > -0.315) {
+    return 0.442;
+  }
   if (y > -0.345) {
     const k = (-0.315 - y) / 0.03;
     return 0.442 - 0.05 * Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));

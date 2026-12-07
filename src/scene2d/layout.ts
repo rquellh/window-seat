@@ -19,7 +19,7 @@ export interface Layout {
   /** From one window to the next. */
   pitch: number;
   /** The middles of the windows, yours first. */
-  windows: number[];
+  windows: Array<number>;
   /** The edges of the view through all the windows, from the middle of yours. */
   left: number;
   right: number;
@@ -64,13 +64,19 @@ function placeTray(w: number, clearH: number, windowLeft: number): Layout['tray'
 }
 
 function placeSign(w: number, x: number, y: number): Layout['sign'] {
-  if (w < 560) return { x: w - 46, y: 34 };
-  if (x > w - 40) return { x: w - 46, y: 30 };
+  if (w < 560) {
+    return { x: w - 46, y: 34 };
+  }
+  if (x > w - 40) {
+    return { x: w - 46, y: 30 };
+  }
   return { x, y: Math.max(26, y) };
 }
 
 function placeSeat(phone: boolean, wide: boolean): number {
-  if (phone) return 0;
+  if (phone) {
+    return 0;
+  }
   return wide ? 76 : 46;
 }
 
@@ -82,8 +88,12 @@ export function computeLayout(w: number, h: number, dpr: number, inset: number):
   const halfW = unit * 0.35;
   const pitch = unit * 0.95;
   const windows = [cx];
-  if (!phone && cx + pitch - halfW < w + 20) windows.push(cx + pitch);
-  if (!phone && !wide && cx - pitch + halfW > 0) windows.push(cx - pitch);
+  if (!phone && cx + pitch - halfW < w + 20) {
+    windows.push(cx + pitch);
+  }
+  if (!phone && !wide && cx - pitch + halfW > 0) {
+    windows.push(cx - pitch);
+  }
   let left = -halfW - 4;
   let right = halfW + 4;
   for (const x of windows) {

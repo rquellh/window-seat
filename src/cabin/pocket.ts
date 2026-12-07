@@ -82,7 +82,9 @@ function tuckIn(kit: Kit, seat: Group, sheet: Sheet): Mesh {
 function addFlap(kit: Kit, seat: Group): void {
   const plate = slab({ w: 0.285, h: 0.086, d: 0.022, radius: 0.026, bevel: 0.009 });
   const flap = bend(plate, (point) => {
-    if (point.z <= 0) return;
+    if (point.z <= 0) {
+      return;
+    }
     point.z += 0.01 * Math.cos((point.x / 0.285) * Math.PI) * smoothstep(-0.04, 0.04, point.y);
   });
   const material = kit.surface({
@@ -142,7 +144,9 @@ export function createPocket(kit: Kit, seat: Group): Pocket {
   addFlap(kit, seat);
 
   function show(song: Track | null): void {
-    if (song === shownSong) return;
+    if (song === shownSong) {
+      return;
+    }
     shownSong = song;
     guide.paint(song);
   }

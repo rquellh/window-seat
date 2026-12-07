@@ -18,7 +18,9 @@ export function drawStrip(
   const w = strip.w * unit * scale;
   const h = strip.h * unit * scale;
   for (let x = viewLeft + mod(offset - viewLeft, w) - w; x < viewRight; x += w) {
-    if (x + w > viewLeft) ctx.drawImage(strip.canvas, x, y - h, w, h);
+    if (x + w > viewLeft) {
+      ctx.drawImage(strip.canvas, x, y - h, w, h);
+    }
   }
 }
 
@@ -52,7 +54,9 @@ export function drawTile({ ctx, layout }: Stage, tile: Tile, { offset, y, h }: P
   const w = tile.w * unit;
   const start = Math.round((viewLeft + mod(offset - viewLeft, w) - w) * dpr) / dpr;
   for (let x = start; x < viewRight; x += w) {
-    if (x + w <= viewLeft) continue;
+    if (x + w <= viewLeft) {
+      continue;
+    }
     ctx.drawImage(canvas, 0, 0, canvas.width - 4, canvas.height, x, y, w + 0.35 / dpr, h);
   }
 }
@@ -67,7 +71,11 @@ export interface Band {
 }
 
 /** A band of color all the way across the view. */
-export function fillBand({ ctx, layout }: Stage, { from, to, y, h }: Band, stops: Stop[]): void {
+export function fillBand(
+  { ctx, layout }: Stage,
+  { from, to, y, h }: Band,
+  stops: Array<Stop>,
+): void {
   ctx.fillStyle = linear(ctx, [0, from, 0, to], stops);
   ctx.fillRect(layout.viewLeft, y, layout.viewRight - layout.viewLeft, h);
 }

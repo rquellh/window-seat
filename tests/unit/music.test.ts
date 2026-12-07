@@ -5,19 +5,19 @@ import { BEAT, LULL, songAt, TRACKS } from '../../src/music.ts';
 import type { FlightKind } from '../../src/types.ts';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
-const FLIGHTS: FlightKind[] = ['preview', 'full'];
+const FLIGHTS: Array<FlightKind> = ['preview', 'full'];
 
 /** The real length of an MP3 in seconds: walks its MPEG-1 Layer III frames, 1152 samples each. */
 function mp3Seconds(bytes: Buffer): number {
   const KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
-  const HZ = [44100, 48000, 32000];
+  const HZ = [44_100, 48_000, 32_000];
   const id3 = bytes.toString('latin1', 0, 3) === 'ID3';
   let at = id3 ? 10 + bytes.subarray(6, 10).reduce((size, b) => size * 128 + b, 0) : 0;
   let seconds = 0;
   while (at + 4 <= bytes.length && bytes[at] === 0xff && (bytes[at + 1]! & 0xfe) === 0xfa) {
     const hz = HZ[(bytes[at + 2]! >> 2) & 3]!;
     seconds += 1152 / hz;
-    at += Math.floor((144000 * KBPS[bytes[at + 2]! >> 4]!) / hz) + ((bytes[at + 2]! >> 1) & 1);
+    at += Math.floor((144_000 * KBPS[bytes[at + 2]! >> 4]!) / hz) + ((bytes[at + 2]! >> 1) & 1);
   }
   return seconds;
 }

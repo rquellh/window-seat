@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFlight } from '../../src/flight.ts';
 import type { EventName, FlightKind, FlightState, Phase } from '../../src/types.ts';
 
-const PHASES: Phase[] = [
+const PHASES: Array<Phase> = [
   'boarding',
   'taxi',
   'roll',
@@ -16,7 +16,7 @@ const PHASES: Phase[] = [
   'rollout',
 ];
 // every name the sound or the picture answers to
-const EVENTS: EventName[] = [
+const EVENTS: Array<EventName> = [
   'welcome',
   'chime',
   'takeoff',
@@ -34,7 +34,7 @@ type Range = [low: number, high: number];
 const RANGES = {
   p: [0, 1],
   k: [0, 1],
-  alt: [0, 27000],
+  alt: [0, 27_000],
   speed: [0, 1],
   pitch: [-5, 12],
   bank: [-15, 15],
@@ -49,11 +49,12 @@ const RANGES = {
   lights: [0, 1],
 } satisfies Partial<Record<keyof FlightState, Range>>;
 type Name = keyof typeof RANGES;
-const NAMES = Object.keys(RANGES) as Name[];
+const isName = (key: string): key is Name => key in RANGES;
+const NAMES = Object.keys(RANGES).filter(isName);
 // k starts again in each phase, and turb steps a little at each end of the final approach
 const SMOOTH = NAMES.filter((name) => name !== 'k' && name !== 'turb');
 
-const FLIGHTS: [FlightKind, number][] = [
+const FLIGHTS: Array<[FlightKind, number]> = [
   ['preview', 180],
   ['full', 2700],
 ];

@@ -8,7 +8,7 @@ const theView = () => screen.getByRole('img', { name: /airplane window/ });
 type Point = [x: number, y: number];
 
 /** Drag on the view with the mouse, through each [x, y], and let go at the last. */
-async function drag(user: UserEvent, [from, ...path]: [Point, ...Point[]]): Promise<void> {
+async function drag(user: UserEvent, [from, ...path]: [Point, ...Array<Point>]): Promise<void> {
   const at = ([clientX, clientY]: Point) => ({ target: theView(), coords: { clientX, clientY } });
   await user.pointer([
     { keys: '[MouseLeft>]', ...at(from) },

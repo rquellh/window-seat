@@ -1,7 +1,8 @@
 /** The in-flight radio: recorded lofi by several artists, free to use with the credit shown on the page. */
+import { must } from './must.ts';
 import type { Spot, Track } from './types.ts';
 
-export const TRACKS: Track[] = [
+export const TRACKS: Array<Track> = [
   {
     file: 'music/foggy-window.mp3',
     title: 'Foggy Window',
@@ -157,7 +158,7 @@ const OVERLAP = 3;
 
 // Track 0 plays from the gate. Track 1 starts inside the cloud, timed so that its beat lands as the lull ends. The rest
 // follow on. These are the starts of tracks 1 and up, in seconds after the breakthrough.
-const starts: number[] = [];
+const starts: Array<number> = [];
 let end = LULL - BEAT;
 for (const track of TRACKS.slice(1)) {
   starts.push(end);
@@ -166,9 +167,11 @@ for (const track of TRACKS.slice(1)) {
 
 /** What plays `t` seconds into the flight, `sky` seconds after the breakthrough (negative before it). */
 export function songAt(t: number, sky: number): Spot {
-  const first = starts[0]!;
-  if (sky < first) return { i: 0, off: t % TRACKS[0]!.dur };
+  const first = must(starts[0]);
+  if (sky < first) {
+    return { i: 0, off: t % must(TRACKS[0]).dur };
+  }
   const into = first + ((sky - first) % (end - first));
   const n = starts.findLastIndex((start) => start <= into);
-  return { i: n + 1, off: into - starts[n]! };
+  return { i: n + 1, off: into - must(starts[n]) };
 }

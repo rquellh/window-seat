@@ -39,7 +39,9 @@ function paintTerminal(ctx: Context, w: number, glows: Glows): void {
   );
   ctx.fillRect(0.2, -0.095, 1.2, 0.07);
   ctx.fillStyle = '#2a3154';
-  for (let x = 0.2; x < 1.4; x += 0.05) ctx.fillRect(x, -0.1, 0.006, 0.08);
+  for (let x = 0.2; x < 1.4; x += 0.05) {
+    ctx.fillRect(x, -0.1, 0.006, 0.08);
+  }
   ctx.fillRect(0.2, -0.063, 1.2, 0.005);
   // Shrunk, because a font smaller than a pixel is not drawn well.
   ctx.save();
@@ -189,17 +191,25 @@ function paintBridge(ctx: Context, w: number, glows: Glows): void {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
-    for (let x = 0; x <= w; x += 0.03) ctx.lineTo(x, deckAt(x) + drop);
+    for (let x = 0; x <= w; x += 0.03) {
+      ctx.lineTo(x, deckAt(x) + drop);
+    }
     ctx.stroke();
   };
   ctx.fillStyle = '#a58f9c';
   for (let x = 0.1; x < w; x += 0.105) {
-    if (Math.abs(x - middle) > 0.42) ctx.fillRect(x, deckAt(x), 0.009, -deckAt(x));
+    if (Math.abs(x - middle) > 0.42) {
+      ctx.fillRect(x, deckAt(x), 0.009, -deckAt(x));
+    }
   }
-  for (const x of towers) paintCables(ctx, x, deckAt);
+  for (const x of towers) {
+    paintCables(ctx, x, deckAt);
+  }
   strokeDeck('#6c5c78', 0.013, 0.006);
   strokeDeck('#fff0d8', 0.0055, 0);
-  for (const x of towers) paintBridgeTower(ctx, x, glows);
+  for (const x of towers) {
+    paintBridgeTower(ctx, x, glows);
+  }
   for (let x = 0.06; x < w; x += 0.05) {
     drawGlow(ctx, glows.white, x, deckAt(x) - 0.012, 0.016, 0.9);
   }

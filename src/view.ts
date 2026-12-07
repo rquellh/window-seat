@@ -30,7 +30,7 @@ function aim(aspect: number) {
 }
 
 export function createView(): View {
-  const camera = new PerspectiveCamera(52, 1.6, 0.02, 60000);
+  const camera = new PerspectiveCamera(52, 1.6, 0.02, 60_000);
   let width = 1;
   let height = 1;
 

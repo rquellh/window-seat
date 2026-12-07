@@ -22,7 +22,7 @@ interface LeadVoice {
   level: GainNode;
   /** Past the level. */
   out: GainNode;
-  nodes: AudioNode[];
+  nodes: Array<AudioNode>;
 }
 
 interface Ringing {
@@ -42,7 +42,7 @@ export class Instruments {
   private readonly studio: Studio;
   private readonly mixer: Mixer;
   /** Electric piano notes. */
-  private ringing: Ringing[] = [];
+  private ringing: Array<Ringing> = [];
 
   constructor(studio: Studio, mixer: Mixer) {
     this.studio = studio;
@@ -67,13 +67,18 @@ export class Instruments {
     options: PianoOptions = {},
   ): void {
     const { studio } = this;
-    if (!studio.hasRoom('essential')) return;
+    if (!studio.hasRoom('essential')) {
+      return;
+    }
     const { decay = clamp(2.4 - (note - 48) * 0.035, 0.7, 2.4), release = 0.11 } = options;
     const frequency = hz(note);
     const end = t + length;
     let tineRatio = 12;
-    if (note > 76) tineRatio = 5;
-    else if (note > 64) tineRatio = 8;
+    if (note > 76) {
+      tineRatio = 5;
+    } else if (note > 64) {
+      tineRatio = 8;
+    }
 
     const level = studio.gain(0, this.mixer.rhodes);
     const carrier = studio.tone('sine', frequency, t);
@@ -99,7 +104,9 @@ export class Instruments {
   /** Lets go of the piano notes ringing at `t`. */
   damp(t: number): void {
     for (const note of this.ringing) {
-      if (note.end <= t || note.start >= t) continue;
+      if (note.end <= t || note.start >= t) {
+        continue;
+      }
       note.level.cancelScheduledValues(t);
       note.level.setTargetAtTime(0, t, 0.1);
     }
@@ -107,7 +114,7 @@ export class Instruments {
   }
 
   /** A piano chord, its notes `spread` seconds apart. */
-  chord(notes: number[], t: number, length: number, velocity: number, spread: number): void {
+  chord(notes: Array<number>, t: number, length: number, velocity: number, spread: number): void {
     const { random } = this.studio;
     const start = t + random.between(0.004, 0.016);
     for (const [i, note] of notes.entries()) {
@@ -118,10 +125,12 @@ export class Instruments {
     }
   }
 
-  pad(notes: number[], t: number, length: number, peak: number): void {
+  pad(notes: Array<number>, t: number, length: number, peak: number): void {
     const { studio } = this;
     for (const note of notes) {
-      if (!studio.hasRoom('ornament')) return;
+      if (!studio.hasRoom('ornament')) {
+        return;
+      }
       const level = studio.gain(0, this.mixer.pads);
       const left = studio.tone('triangle', hz(note), t);
       const right = studio.tone('triangle', hz(note), t);
@@ -140,7 +149,9 @@ export class Instruments {
 
   bass(note: number, t: number, length: number, velocity: number): void {
     const { studio } = this;
-    if (!studio.hasRoom('essential')) return;
+    if (!studio.hasRoom('essential')) {
+      return;
+    }
     const frequency = hz(note);
     const level = studio.gain(0, this.mixer.bass);
     const tone = studio.filter('lowpass', 900, 0.8, level);
@@ -180,7 +191,9 @@ export class Instruments {
   /** One note of the melody. */
   lead(instrument: LeadInstrument, note: LeadNote): void {
     const { studio, mixer } = this;
-    if (!studio.hasRoom('melody')) return;
+    if (!studio.hasRoom('melody')) {
+      return;
+    }
     const pan = clamp((note.note - 76) / 24, -0.4, 0.4) + studio.random.between(-0.08, 0.08);
     const panner = studio.panner(pan, mixer.melody);
     const room = studio.gain(0.28, mixer.room);
@@ -192,9 +205,13 @@ export class Instruments {
     const out = studio.gain(1, panner);
     const level = studio.gain(0, out);
     const voice = { level, out, nodes: [panner, out, room, echo, hall, level] };
-    if (instrument === 'mallet') this.mallet(note, voice);
-    else if (instrument === 'pluck') this.pluck(note, voice);
-    else this.bell(note, voice, instrument === 'bell' ? 0.8 : 0.6);
+    if (instrument === 'mallet') {
+      this.mallet(note, voice);
+    } else if (instrument === 'pluck') {
+      this.pluck(note, voice);
+    } else {
+      this.bell(note, voice, instrument === 'bell' ? 0.8 : 0.6);
+    }
     if (note.shimmer && studio.hasRoom('ornament')) {
       this.shimmer(note, 12, 0.06);
       this.shimmer(note, 19, 0.025);

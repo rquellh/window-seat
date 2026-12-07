@@ -153,7 +153,7 @@ interface IceCube {
   turn: number;
 }
 
-const ICE: readonly IceCube[] = [
+const ICE: ReadonlyArray<IceCube> = [
   { x: -0.006, y: 0.0535, z: 0.01, turn: 0.4 },
   { x: 0.011, y: 0.049, z: -0.007, turn: 1.1 },
   { x: -0.011, y: 0.04, z: -0.01, turn: 2 },
@@ -164,7 +164,7 @@ interface FloatingIce extends IceCube {
   mesh: Mesh;
 }
 
-function addIce(kit: Kit, group: Group): FloatingIce[] {
+function addIce(kit: Kit, group: Group): Array<FloatingIce> {
   const material = kit.surface({
     color: '#e8e6e0',
     shine: 1.3,
@@ -216,8 +216,11 @@ export function createDrink(kit: Kit): Drink {
     group,
     settle,
     update(s, { time, dt, reduced }, shake) {
-      if (reduced) settle();
-      else swing(time, dt, s.turb, shake);
+      if (reduced) {
+        settle();
+      } else {
+        swing(time, dt, s.turb, shake);
+      }
 
       const idle = reduced ? 0 : 0.006;
       const slosh = kit.uniforms.uSlosh.value;

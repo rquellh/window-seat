@@ -1,5 +1,6 @@
-/** The sidewall, and the parts of the cabin only ever glimpsed. */
 import { DoubleSide, PlaneGeometry } from 'three';
+/** The sidewall, and the parts of the cabin only ever glimpsed. */
+import { must } from '../must.ts';
 import { float } from './glsl.ts';
 import type { Kit } from './kit.ts';
 import { SIGN, wallZ } from './layout.ts';
@@ -47,12 +48,20 @@ const WALL_LIGHT = /* glsl */ `
 `;
 
 /** Heights to bend the wall at, closest together where it curves most. */
-function wallHeights(): number[] {
-  const heights: number[] = [];
-  for (let y = -1.15; y < -0.36; y += 0.1) heights.push(y);
-  for (let y = -0.36; y < -0.31; y += 0.0025) heights.push(y);
-  for (let y = -0.31; y < 0.06; y += 0.06) heights.push(y);
-  for (let y = 0.06; y < 0.72; y += 0.03) heights.push(y);
+function wallHeights(): Array<number> {
+  const heights: Array<number> = [];
+  for (let y = -1.15; y < -0.36; y += 0.1) {
+    heights.push(y);
+  }
+  for (let y = -0.36; y < -0.31; y += 0.0025) {
+    heights.push(y);
+  }
+  for (let y = -0.31; y < 0.06; y += 0.06) {
+    heights.push(y);
+  }
+  for (let y = 0.06; y < 0.72; y += 0.03) {
+    heights.push(y);
+  }
   return heights;
 }
 
@@ -63,7 +72,7 @@ export function addWall(kit: Kit): void {
   addMesh(
     scene,
     surfaceGrid(40, rows, (u, v, point) => {
-      const y = heights[Math.round(v * rows)]!;
+      const y = must(heights[Math.round(v * rows)]);
       point.set(5.2 - u * 6.4, y, wallZ(y));
     }),
     kit.surface({

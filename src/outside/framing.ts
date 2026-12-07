@@ -1,7 +1,8 @@
-/** What the camera sees: where the windows are on the page, and which way they look. */
 import { MathUtils, Vector3 } from 'three';
 import type { BufferAttribute, PerspectiveCamera } from 'three';
 import { clamp } from '../math.ts';
+/** What the camera sees: where the windows are on the page, and which way they look. */
+import { must } from '../must.ts';
 import type { Rect } from '../types.ts';
 import { GEO } from '../view.ts';
 import type { View } from '../view.ts';
@@ -24,7 +25,7 @@ export interface PageSize {
 
 export interface Framing {
   /** The windows that are in view: yours, then the next one forward. */
-  windows: Area[];
+  windows: Array<Area>;
   /** Directions near your window's edges, in radians from forward. */
   azimuthLeft: number;
   azimuthRight: number;
@@ -57,7 +58,9 @@ function areaOf({ x, y, w, h }: Rect, { width, height }: PageSize): Area | null 
   const y0 = clamp(y - margin, 0, height);
   const y1 = clamp(y + h + margin, 0, height);
   const inView = x1 - x0 > 2 && y1 - y0 > 2;
-  if (!inView) return null;
+  if (!inView) {
+    return null;
+  }
   return { left: x0 / width, right: x1 / width, bottom: 1 - y1 / height, top: 1 - y0 / height };
 }
 
@@ -75,6 +78,8 @@ function coverArea(corners: BufferAttribute, start: number, area: Area): void {
   corners.setXYZ(start + 5, x0, y1, 0);
   corners.needsUpdate = true;
 }
+
+const azimuth = ({ x, z }: Vector3): number => Math.atan2(z, x);
 
 /** Works out the framing, tells the shaders, and fits the backdrop's corners to the windows. */
 export function frameView(
@@ -101,7 +106,7 @@ export function frameView(
   const areaUniforms = [uniforms.uYourWindow, uniforms.uNextWindow];
   for (const [i, area] of areas.entries()) {
     const { left, right, bottom, top } = area ?? OUT_OF_VIEW;
-    areaUniforms[i]!.value.set(left, bottom, right, top);
+    must(areaUniforms[i]).value.set(left, bottom, right, top);
     coverArea(corners, i * 6, area ?? OUT_OF_VIEW);
   }
 
@@ -115,7 +120,6 @@ export function frameView(
       .unproject(camera)
       .sub(camera.position)
       .normalize();
-  const azimuth = ({ x, z }: Vector3): number => Math.atan2(z, x);
   return {
     windows: areas.filter((area) => area !== null),
     azimuthLeft: azimuth(through(0.05, 0.5)),

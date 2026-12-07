@@ -42,10 +42,10 @@ interface Options {
 }
 
 export class ModelBuilder {
-  readonly #positions: number[] = [];
-  readonly #normals: number[] = [];
-  readonly #colors: number[] = [];
-  readonly #glows: number[] = [];
+  readonly #positions: Array<number> = [];
+  readonly #normals: Array<number> = [];
+  readonly #colors: Array<number> = [];
+  readonly #glows: Array<number> = [];
 
   add(geometry: BufferGeometry, color: string, matrix: Matrix4, glow = GLOW.none): this {
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -115,7 +115,7 @@ export class ModelBuilder {
   }
 
   /** A flat outline made thick, along z. */
-  outline(points: Vec2[], thickness: number, color: string, matrix: Matrix4): this {
+  outline(points: Array<Vec2>, thickness: number, color: string, matrix: Matrix4): this {
     const shape = new Shape(points.map((point) => new Vector2(...point)));
     const geometry = new ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
     return this.add(geometry, color, matrix);
@@ -131,7 +131,7 @@ export class ModelBuilder {
 }
 
 /** Flat triangles, three points each. */
-export function flatGeometry(positions: number[]): BufferGeometry {
+export function flatGeometry(positions: Array<number>): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
@@ -139,6 +139,6 @@ export function flatGeometry(positions: number[]): BufferGeometry {
 }
 
 /** The numbers of two triangles that make a four-cornered shape. */
-export function quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3): number[] {
+export function quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3): Array<number> {
   return [...a, ...b, ...c, ...a, ...c, ...d];
 }

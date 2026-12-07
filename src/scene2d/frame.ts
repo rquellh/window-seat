@@ -47,8 +47,12 @@ export type FrameTiming = Omit<FrameInfo, 'song'>;
 /** The flight jumped here. */
 export function jumpTo(s: SceneState): Motion {
   let field = s.t * 2.1;
-  if (s.phase === 'boarding') field = 0;
-  if (s.phase === 'taxi') field = s.k * 0.9;
+  if (s.phase === 'boarding') {
+    field = 0;
+  }
+  if (s.phase === 'taxi') {
+    field = s.k * 0.9;
+  }
   return {
     air: s.t * 0.06 + 2,
     land: s.t * 0.03,
@@ -131,12 +135,16 @@ function windowLight({ s, palette, inRain, dawn, sinceBreak }: Weather): WindowL
 }
 
 function secondsSinceBreak(s: SceneState, inRain: boolean): number {
-  if (s.phase === 'climb' || s.above >= 1) return s.sky;
+  if (s.phase === 'climb' || s.above >= 1) {
+    return s.sky;
+  }
   return inRain ? -1 : 99;
 }
 
 function bloomAt(sinceBreak: number, reduced: boolean): number {
-  if (sinceBreak < 0) return 0;
+  if (sinceBreak < 0) {
+    return 0;
+  }
   const flare = smoothstep(0.1, 1.5, sinceBreak) * (1 - smoothstep(1.5, 5.5, sinceBreak));
   return flare * (reduced ? 0.35 : 1);
 }

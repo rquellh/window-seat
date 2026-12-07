@@ -24,8 +24,12 @@ const WET_PHASES = new Set<Phase>(['boarding', 'taxi', 'roll', 'cloud']);
 const HIGH_PHASES = new Set<Phase>(['climb', 'cruise', 'turbulence', 'cruise2']);
 
 function isAloft(phase: Phase, k: number): boolean {
-  if (phase === 'cloud') return k > 0.4;
-  if (phase === 'descent') return k < 0.54;
+  if (phase === 'cloud') {
+    return k > 0.4;
+  }
+  if (phase === 'descent') {
+    return k < 0.54;
+  }
   return HIGH_PHASES.has(phase);
 }
 
@@ -47,7 +51,11 @@ export function momentOf(s: SceneState, { time, reduced }: FrameInfo): Moment {
 
 /** How strong the flood of gold is on the way out of the cloud. */
 export function goldAt({ phase, sinceBreakthrough, reduced }: Moment): number {
-  if (phase !== 'cloud' && phase !== 'climb') return 0;
-  if (phase === 'cloud' && sinceBreakthrough < -12) return 0;
+  if (phase !== 'cloud' && phase !== 'climb') {
+    return 0;
+  }
+  if (phase === 'cloud' && sinceBreakthrough < -12) {
+    return 0;
+  }
   return (1 - smoothstep(0.8, 6, sinceBreakthrough)) * (reduced ? 0.5 : 1);
 }

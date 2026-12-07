@@ -11,7 +11,9 @@ import type { Uniforms } from './uniforms.ts';
 
 /** How high the sun is, in degrees. It sinks, but stays in your window. */
 export function sunElevation({ wet, sun }: Moment, { elevationTop }: Framing): number {
-  if (wet) return 6;
+  if (wet) {
+    return 6;
+  }
   const high = Math.min(5.2, elevationTop * 57.3 * 0.38);
   const sunk = smoothstep(0.1, 0.9, sun) * 0.55 + clamp((sun - 0.16) / 0.84) * 0.45;
   return mix(high, -2.5, sunk);
@@ -49,10 +51,12 @@ function updateAttitude(uniforms: Uniforms, m: Moment, world: Matrix4): void {
 
 /** The sea of cloud below. */
 function updateDeck(uniforms: Uniforms, m: Moment): void {
-  if (!m.aloft) return;
+  if (!m.aloft) {
+    return;
+  }
   const { alt, above, deckOpen, time, turb } = m;
   const descending = m.phase === 'descent';
-  const gap = descending ? mix(250, 450, above) : 70 + 380 * smoothstep(8500, 19000, alt);
+  const gap = descending ? mix(250, 450, above) : 70 + 380 * smoothstep(8500, 19_000, alt);
   uniforms.uCameraY.value = 345 + gap + turb * 2 * Math.sin(time * 4.4);
   uniforms.uOpen.value = descending ? 1 : deckOpen * 0.95;
   uniforms.uCloudAmount.value = descending ? smoothstep(0, 0.4, above) : 1;
@@ -65,7 +69,9 @@ function updateDeck(uniforms: Uniforms, m: Moment): void {
 }
 
 function marshAt({ phase, k }: Moment): number {
-  if (phase === 'descent') return smoothstep(0.25, 0.62, k);
+  if (phase === 'descent') {
+    return smoothstep(0.25, 0.62, k);
+  }
   return phase === 'final' || phase === 'rollout' ? 1 : 0;
 }
 
@@ -96,8 +102,12 @@ function updateGround(uniforms: Uniforms, m: Moment): void {
 /** How strong the burst of light is, as the plane breaks out of the cloud. */
 function floodAt({ phase, sinceBreakthrough, reduced }: Moment): number {
   const calm = reduced ? 0.45 : 1;
-  if (phase === 'cloud') return smoothstep(-3.2, 0, sinceBreakthrough) * 0.35 * calm;
-  if (phase !== 'climb') return 0;
+  if (phase === 'cloud') {
+    return smoothstep(-3.2, 0, sinceBreakthrough) * 0.35 * calm;
+  }
+  if (phase !== 'climb') {
+    return 0;
+  }
   const rise = mix(0.35, 1, smoothstep(0, 1.2, sinceBreakthrough));
   return rise * (1 - smoothstep(0.9, 4.8, sinceBreakthrough)) * calm;
 }
@@ -113,16 +123,22 @@ function updateFog(uniforms: Uniforms, m: Moment): void {
   uniforms.uFlood.value = floodAt(m);
 
   const color = uniforms.uFogColor.value;
-  if (descending) color.copy(uniforms.uMid.value).lerp(uniforms.uLow.value, 0.65);
-  else if (phase === 'climb') color.set(0.99, 0.83, 0.58);
-  else {
+  if (descending) {
+    color.copy(uniforms.uMid.value).lerp(uniforms.uLow.value, 0.65);
+  } else if (phase === 'climb') {
+    color.set(0.99, 0.83, 0.58);
+  } else {
     const up = smoothstep(600, 9000, alt) ** 2;
     color.set(mix(0.57, 0.97, up), mix(0.6, 0.825, up), mix(0.63, 0.6, up));
   }
 
   uniforms.uFogSun.value = 1;
-  if (descending) uniforms.uFogSun.value = 0.15;
-  if (phase === 'cloud') uniforms.uFogSun.value = smoothstep(0.35, 1, m.k);
+  if (descending) {
+    uniforms.uFogSun.value = 0.15;
+  }
+  if (phase === 'cloud') {
+    uniforms.uFogSun.value = smoothstep(0.35, 1, m.k);
+  }
 }
 
 /** Sets everything but the wing, and turns `world` the way the plane has. */

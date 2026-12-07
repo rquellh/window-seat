@@ -17,8 +17,12 @@ export function createDaylight(): Daylight {
 }
 
 function sunAmount(uniforms: Uniforms, m: Moment, framing: Framing): number {
-  if (m.phase === 'cloud') return 0.25 * smoothstep(600, 9000, m.alt);
-  if (m.wet) return 0.08;
+  if (m.phase === 'cloud') {
+    return 0.25 * smoothstep(600, 9000, m.alt);
+  }
+  if (m.wet) {
+    return 0.08;
+  }
   const up = smoothstep(-1.2, 1.6, sunElevation(m, framing));
   const direct = (1 - m.cloud) * up * mix(1, 0.75, smoothstep(0.2, 0.6, m.sun));
   return clamp(direct + uniforms.uFlood.value * 0.25);

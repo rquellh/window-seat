@@ -21,7 +21,7 @@ export class FakeScene implements Scene {
   /** Seconds into the flight of the last jump. */
   soughtTo: number | null = null;
   /** Names of the flight events it was told of. */
-  events: EventName[] = [];
+  events: Array<EventName> = [];
   /** Where the window is on the screen, in pixels. */
   window: Rect = { x: 400, y: 100, w: 200, h: 400 };
   /** Whether the card that names the song can be seen. */
@@ -39,7 +39,9 @@ export class FakeScene implements Scene {
   }
 
   #lastFrame() {
-    if (!this.#frame) throw new Error('Nothing has been drawn yet.');
+    if (!this.#frame) {
+      throw new Error('Nothing has been drawn yet.');
+    }
     return this.#frame;
   }
 
@@ -75,7 +77,7 @@ export class FakeSound implements Sound {
   status: 'silent' | 'playing' | 'paused' | 'finished' = 'silent';
   levels: Partial<Levels> | null = null;
   soughtTo: number | null = null;
-  events: EventName[] = [];
+  events: Array<EventName> = [];
 
   renew(): void {
     this.status = 'silent';
@@ -86,17 +88,25 @@ export class FakeSound implements Sound {
   }
 
   async start(): Promise<void> {
-    if (this.broken) throw new Error('No sound');
+    if (this.broken) {
+      throw new Error('No sound');
+    }
     // as in the real one, a finished sound stays finished
-    if (this.status !== 'finished') this.status = 'playing';
+    if (this.status !== 'finished') {
+      this.status = 'playing';
+    }
   }
 
   pause(): void {
-    if (this.status === 'playing') this.status = 'paused';
+    if (this.status === 'playing') {
+      this.status = 'paused';
+    }
   }
 
   resume(): void {
-    if (this.status === 'paused') this.status = 'playing';
+    if (this.status === 'paused') {
+      this.status = 'playing';
+    }
   }
 
   finish(): void {
@@ -122,7 +132,9 @@ export class FakeSound implements Sound {
   update(): void {}
 
   score(): ScoreSource | null {
-    if (this.status === 'silent') return null;
+    if (this.status === 'silent') {
+      return null;
+    }
     return this.song ? 'recorded' : 'loading';
   }
 }
@@ -130,7 +142,7 @@ export class FakeSound implements Sound {
 /** The screen and the clock: time, and the page's timeouts with it, moves only when a test says. */
 export class FakeFrames {
   #now = 0;
-  #waiting: FrameRequestCallback[] = [];
+  #waiting: Array<FrameRequestCallback> = [];
   #worker = new EventTarget();
 
   install(): void {
@@ -159,7 +171,9 @@ export class FakeFrames {
   /** Draw a frame every 100 ms for this many seconds. (The page counts at most 2 s a frame.) */
   advance(seconds: number): void {
     this.#pass(seconds, () => {
-      for (const callback of this.#waiting.splice(0)) callback(this.#now);
+      for (const callback of this.#waiting.splice(0)) {
+        callback(this.#now);
+      }
     });
   }
 

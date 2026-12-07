@@ -40,7 +40,7 @@ export class FlightPage {
 
   /** What the page says is going on: most of it is drawn or heard, so it is not in the page. */
   report(): Promise<FlightReport> {
-    return this.page.evaluate(() => window.flightReport!());
+    return this.page.evaluate(() => window.flightReport());
   }
 
   /** Drag down on the window, from a quarter to three quarters of the way down it: a finger on a phone, else the mouse. */
@@ -54,27 +54,33 @@ export class FlightPage {
       const cdp = await this.page.context().newCDPSession(this.page);
       const send = (
         type: 'touchStart' | 'touchMove' | 'touchEnd',
-        touchPoints: { x: number; y: number }[],
+        touchPoints: Array<{ x: number; y: number }>,
       ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
       await send('touchStart', [{ x, y: start }]);
-      for (const y of ys) await send('touchMove', [{ x, y }]);
+      for (const y of ys) {
+        await send('touchMove', [{ x, y }]);
+      }
       await send('touchEnd', []);
     } else {
       await this.page.mouse.move(x, start);
       await this.page.mouse.down();
-      for (const y of ys) await this.page.mouse.move(x, y);
+      for (const y of ys) {
+        await this.page.mouse.move(x, y);
+      }
       await this.page.mouse.up();
     }
   }
 
   /** A moment on the full flight, as a place on its slider, inside each song of the playlist. */
-  songPlaces(): { title: string; place: string | null }[] {
+  songPlaces(): Array<{ title: string; place: string | null }> {
     const flight = createFlight('full');
     const places = new Map<number, string>();
     for (let t = 20; t < flight.duration - 20; t += 5) {
       // far enough into the song that the slider's steps cannot land before it
       const { i, off } = songAt(t, flight.at(t).sky);
-      if (!places.has(i) && off > 10) places.set(i, (t / flight.duration).toFixed(3));
+      if (!places.has(i) && off > 10) {
+        places.set(i, (t / flight.duration).toFixed(3));
+      }
     }
     return TRACKS.map(({ title }, i) => ({ title, place: places.get(i) ?? null }));
   }

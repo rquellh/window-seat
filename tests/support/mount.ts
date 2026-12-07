@@ -29,7 +29,9 @@ let listeners: AbortController | null = null;
 /** Open the page at the gate. */
 export function mountPage({ address = '', reducedMotion = false }: MountOptions = {}): Mounted {
   const page = new DOMParser().parseFromString(html, 'text/html');
-  for (const script of page.querySelectorAll('script')) script.remove();
+  for (const script of page.querySelectorAll('script')) {
+    script.remove();
+  }
   document.head.replaceChildren(...page.querySelectorAll('style'));
   document.body.innerHTML = page.body.innerHTML;
   history.replaceState(null, '', `/${address}`);
@@ -67,7 +69,6 @@ export function leavePage(): void {
   vi.useRealTimers(); // drops the timeouts still waiting
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  delete window.flightReport;
   document.head.replaceChildren();
   document.body.replaceChildren();
   document.body.className = '';

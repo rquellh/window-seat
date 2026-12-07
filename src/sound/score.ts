@@ -13,12 +13,12 @@ export function stepTime(step: number): number {
 
 export interface Chord {
   bass: number;
-  voicings: number[][];
+  voicings: Array<Array<number>>;
   /** Pitch classes the melody steps around. */
-  avoid: number[];
+  avoid: Array<number>;
 }
 
-function chord(bass: number, voicings: number[][], avoid: number[] = []): Chord {
+function chord(bass: number, voicings: Array<Array<number>>, avoid: Array<number> = []): Chord {
   return { bass, voicings, avoid };
 }
 
@@ -64,20 +64,20 @@ const Gm = chord(
   [6, 11],
 );
 
-export type Progression = Chord[];
+export type Progression = Array<Chord>;
 
 // Nothing before the breakthrough may rest on D: that chord belongs to the drop.
 export const CABIN: Progression = [G, A, FSharp, Bm11];
 export const CLOUD: Progression = [A];
 export const HOME: Progression = [D, Bm11, G, A];
 export const CODA: Progression = [G, DOverF, Em, A];
-export const GOLDEN: Progression[] = [
+export const GOLDEN: Array<Progression> = [
   [G, A, FSharp, Bm11],
   [D, FSharp, G, A, Bm9, FSharp, Em, A],
   [Bm9, Em, G, DOverF],
   [G, DOverF, Em, D, G, DOverF, Gm, A],
 ];
-export const DUSK: Progression[] = [
+export const DUSK: Array<Progression> = [
   [Em, A, D, Bm11],
   [G, Gm, DOverF, Bm9],
   [G, DOverF, Em, D, G, DOverF, Gm, A],
@@ -94,7 +94,7 @@ interface MotifNote {
 }
 
 /** Four bars. Up a fourth, then up further; it only comes to rest at the gate. */
-export const MOTIF: MotifNote[] = [
+export const MOTIF: Array<MotifNote> = [
   { step: 0, note: 74, length: 3 },
   { step: 3, note: 76, length: 3 },
   { step: 6, note: 81, length: 6 },
@@ -108,9 +108,11 @@ export const MOTIF: MotifNote[] = [
 ];
 
 /** D major pentatonic. */
-export const SCALE: number[] = [];
+export const SCALE: Array<number> = [];
 for (let note = 62; note <= 90; note++) {
-  if ([2, 4, 6, 9, 11].includes(note % 12)) SCALE.push(note);
+  if ([2, 4, 6, 9, 11].includes(note % 12)) {
+    SCALE.push(note);
+  }
 }
 
 /** Made-up melodies: the steps that have notes, and how far along the scale each note moves. */
@@ -141,7 +143,7 @@ export interface Strum {
   roll?: number;
 }
 
-export const STRUMS: Strum[][] = [
+export const STRUMS: Array<Array<Strum>> = [
   [
     { step: 0, length: 9, velocity: 0.8 },
     { step: 10, length: 5, velocity: 0.55 },
@@ -161,7 +163,7 @@ export const STRUMS: Strum[][] = [
   ],
   [{ step: 0, length: 15, velocity: 0.75 }],
 ];
-export const SOFT_STRUMS: Strum[][] = [
+export const SOFT_STRUMS: Array<Array<Strum>> = [
   [{ step: 0, length: 15, velocity: 0.62 }],
   [
     { step: 0, length: 9, velocity: 0.62 },
@@ -173,8 +175,8 @@ export const SOFT_STRUMS: Strum[][] = [
     { step: 8, length: 8, velocity: 0.4, top: true },
   ],
 ];
-export const DROP_STRUM: Strum[] = [{ step: 0, length: 15, velocity: 0.9, roll: 0.02 }];
-export const CODA_STRUM: Strum[] = [{ step: 0, length: 15, velocity: 0.5, roll: 0.06 }];
+export const DROP_STRUM: Array<Strum> = [{ step: 0, length: 15, velocity: 0.9, roll: 0.02 }];
+export const CODA_STRUM: Array<Strum> = [{ step: 0, length: 15, velocity: 0.5, roll: 0.06 }];
 
 export interface BassNote {
   step: number;
@@ -184,16 +186,16 @@ export interface BassNote {
   velocity: number;
 }
 
-export const LONG_BASS: BassNote[] = [
+export const LONG_BASS: Array<BassNote> = [
   { step: 0, kind: 'root', length: 11, velocity: 0.9 },
   { step: 14, kind: 'approach', length: 2, velocity: 0.5 },
 ];
-const EASY_BASS: BassNote[] = [
+const EASY_BASS: Array<BassNote> = [
   { step: 0, kind: 'root', length: 6, velocity: 0.9 },
   { step: 7, kind: 'root', length: 2, velocity: 0.45 },
   { step: 10, kind: 'fifth', length: 4, velocity: 0.65 },
 ];
-export const BASS_LINES: BassNote[][] = [
+export const BASS_LINES: Array<Array<BassNote>> = [
   EASY_BASS,
   [
     { step: 0, kind: 'root', length: 8, velocity: 0.9 },
@@ -208,16 +210,16 @@ export const BASS_LINES: BassNote[][] = [
   ],
   LONG_BASS,
 ];
-export const SOFT_BASS_LINES: BassNote[][] = [EASY_BASS, LONG_BASS];
-export const QUIET_BASS: BassNote[] = [{ step: 0, kind: 'root', length: 12, velocity: 0.75 }];
-export const CODA_BASS: BassNote[] = [{ step: 0, kind: 'root', length: 14, velocity: 0.55 }];
+export const SOFT_BASS_LINES: Array<Array<BassNote>> = [EASY_BASS, LONG_BASS];
+export const QUIET_BASS: Array<BassNote> = [{ step: 0, kind: 'root', length: 12, velocity: 0.75 }];
+export const CODA_BASS: Array<BassNote> = [{ step: 0, kind: 'root', length: 14, velocity: 0.55 }];
 
 interface KickNote {
   step: number;
   velocity: number;
 }
 
-export type KickPattern = KickNote[];
+export type KickPattern = Array<KickNote>;
 
 export const PLAIN_KICKS: KickPattern = [
   { step: 0, velocity: 1 },
@@ -228,7 +230,7 @@ export const DROP_KICKS: KickPattern = [
   { step: 7, velocity: 0.45 },
   { step: 10, velocity: 0.8 },
 ];
-export const KICKS: KickPattern[] = [
+export const KICKS: Array<KickPattern> = [
   PLAIN_KICKS,
   DROP_KICKS,
   [

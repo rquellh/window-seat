@@ -95,7 +95,7 @@ function paintCart(ctx: Context, x: number, color: string): void {
 function paintTug(ctx: Context, x: number, glows: Glows): void {
   const body = [0, -0.02, 0, -0.06, 0.05, -0.066, 0.058, -0.1, 0.1, -0.1, 0.115, -0.06];
   const cab = [0.063, -0.066, 0.068, -0.093, 0.096, -0.093, 0.104, -0.066];
-  const at = (points: number[]): number[] => points.map((v, i) => (i % 2 ? v : x + v));
+  const at = (points: Array<number>): Array<number> => points.map((v, i) => (i % 2 ? v : x + v));
   fillPolygon(ctx, '#c9a24a', at([...body, 0.14, -0.055, 0.14, -0.02]));
   fillPolygon(ctx, '#2a2e36', at(cab));
   fillDisc(ctx, '#1d2026', x + 0.03, -0.016, 0.018);
@@ -113,18 +113,26 @@ function paintCone(ctx: Context, x: number): void {
 function paintStairs(ctx: Context, glows: Glows): void {
   fillPolygon(ctx, '#8b8f92', [2, 0, 2.3, -0.16, 2.33, -0.16, 2.33, 0]);
   ctx.fillStyle = '#3f444b';
-  for (let i = 0; i < 9; i++) ctx.fillRect(2.03 + i * 0.031, -0.02 - i * 0.0165, 0.03, 0.004);
+  for (let i = 0; i < 9; i++) {
+    ctx.fillRect(2.03 + i * 0.031, -0.02 - i * 0.0165, 0.03, 0.004);
+  }
   drawGlow(ctx, glows.white, 2.31, -0.165, 0.06, 0.7);
 }
 
 function paintEquipment(ctx: Context, glows: Glows): void {
   paintTug(ctx, 0.55, glows);
-  for (const x of [0.73, 0.92, 1.11]) paintCart(ctx, x, '#585d66');
-  for (const x of [0.18, 0.34, 1.5, 1.62]) paintCone(ctx, x);
+  for (const x of [0.73, 0.92, 1.11]) {
+    paintCart(ctx, x, '#585d66');
+  }
+  for (const x of [0.18, 0.34, 1.5, 1.62]) {
+    paintCone(ctx, x);
+  }
   paintStairs(ctx, glows);
   paintTug(ctx, 3, glows);
   paintCart(ctx, 3.2, '#4f5a66');
-  for (const x of [2.6, 2.72, 3.6]) paintCone(ctx, x);
+  for (const x of [2.6, 2.72, 3.6]) {
+    paintCone(ctx, x);
+  }
 }
 
 interface Suburb {
@@ -140,7 +148,9 @@ function paintSuburb(ctx: Context, { seed, w, near, far, lit }: Suburb): void {
   const random = createRandom(seed);
   fillBumps(ctx, far, { w, base: 0.012, height: 0.055, seed, step: 0.02 });
   for (let x = 0.06; x < w - 0.08; x += 0.06 + random() * 0.14) {
-    if (random() >= 0.6) continue;
+    if (random() >= 0.6) {
+      continue;
+    }
     const houseW = 0.03 + random() * 0.03;
     const houseH = 0.016 + random() * 0.012;
     ctx.fillStyle = css(blend(near, '#8a8078', 0.3 + random() * 0.3));

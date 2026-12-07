@@ -1,4 +1,3 @@
-/** The wing. In its own space x is forward, y up and z out; the tip's trailing edge is at x = 0. */
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -11,6 +10,8 @@ import {
 } from 'three';
 import type { ShaderMaterial } from 'three';
 import { mix, smoothstep } from '../math.ts';
+/** The wing. In its own space x is forward, y up and z out; the tip's trailing edge is at x = 0. */
+import { must } from '../must.ts';
 import type { Phase } from '../types.ts';
 import type { Framing } from './framing.ts';
 import { createMaterial } from './material.ts';
@@ -69,7 +70,7 @@ interface Ring extends Section {
   thickness: number;
 }
 
-function mainRings(): Ring[] {
+function mainRings(): Array<Ring> {
   const count = 46;
   return Array.from({ length: count + 1 }, (_, i): Ring => {
     const span = i / count;
@@ -78,11 +79,11 @@ function mainRings(): Ring[] {
 }
 
 /** Curves up out of the tip. */
-function wingletRings(): Ring[] {
+function wingletRings(): Array<Ring> {
   const count = 22;
   const step = 1.65 / count;
   const tip = sectionAt(1);
-  const rings: Ring[] = [];
+  const rings: Array<Ring> = [];
   let { front, y, z } = tip;
   for (let i = 1; i <= count; i++) {
     const k = i / count;
@@ -108,9 +109,9 @@ function buildSkin(): BufferGeometry {
   const across = 22;
   const around = across * 2;
   const rings = [...mainRings(), ...wingletRings()];
-  const positions: number[] = [];
-  const charts: number[] = [];
-  const parts: number[] = [];
+  const positions: Array<number> = [];
+  const charts: Array<number> = [];
+  const parts: Array<number> = [];
   for (const ring of rings) {
     const chord = chordOf(ring);
     for (let j = 0; j < around; j++) {
@@ -125,7 +126,7 @@ function buildSkin(): BufferGeometry {
       parts.push(ring.part);
     }
   }
-  const index: number[] = [];
+  const index: Array<number> = [];
   for (let i = 0; i < rings.length - 1; i++) {
     for (let j = 0; j < around - 1; j++) {
       const a = i * around + j;
@@ -152,10 +153,13 @@ function labelPart(geometry: BufferGeometry, part: number): BufferGeometry {
 /** A four-cornered panel, its thickness below it. */
 function buildPanel(top: [Vec3, Vec3, Vec3, Vec3], thickness: number): BufferGeometry {
   const bottom = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]);
-  const positions = [...quad(...top), ...quad(bottom[3]!, bottom[2]!, bottom[1]!, bottom[0]!)];
+  const positions = [
+    ...quad(...top),
+    ...quad(must(bottom[3]), must(bottom[2]), must(bottom[1]), must(bottom[0])),
+  ];
   for (let i = 0; i < 4; i++) {
     const next = (i + 1) % 4;
-    positions.push(...quad(top[i]!, bottom[i]!, bottom[next]!, top[next]!));
+    positions.push(...quad(must(top[i]), must(bottom[i]), must(bottom[next]), must(top[next])));
   }
   const geometry = flatGeometry(positions);
   const normal = geometry.getAttribute('normal');
@@ -192,12 +196,19 @@ interface Flap {
   y: number;
 }
 
+/** How far forward a section reaches, a share of the way up from its back edge. */
+const ahead = (section: Section, share: number): number => section.back + chordOf(section) * share;
+
+/** The height of a section's top skin where the spoilers are. */
+const skinY = (section: Section): number =>
+  section.y + skinHeight(0.62, true) * chordOf(section) * 0.62;
+
 export class Wing {
   readonly group = new Group();
   readonly #uniforms: Uniforms;
   readonly #material: ShaderMaterial;
-  readonly #flaps: Flap[];
-  readonly #spoilers: Group[];
+  readonly #flaps: Array<Flap>;
+  readonly #spoilers: Array<Group>;
 
   constructor(uniforms: Uniforms) {
     this.#uniforms = uniforms;
@@ -209,7 +220,9 @@ export class Wing {
     this.#addMesh(buildSkin(), this.group);
     this.#flaps = [this.#addFlap(0.3, 0.52), this.#addFlap(0.535, 0.76)];
     this.#spoilers = [0, 1, 2, 3].map((i) => this.#addSpoiler(0.4 + i * 0.085));
-    for (const [i, span] of [0.4, 0.575, 0.74, 0.86].entries()) this.#addFairing(span, i);
+    for (const [i, span] of [0.4, 0.575, 0.74, 0.86].entries()) {
+      this.#addFairing(span, i);
+    }
     this.#addNavLight();
   }
 
@@ -279,10 +292,6 @@ export class Wing {
   #addSpoiler(from: number): Group {
     const inner = sectionAt(from);
     const outer = sectionAt(from + 0.076);
-    const ahead = (section: Section, share: number): number =>
-      section.back + chordOf(section) * share;
-    const skinY = (section: Section): number =>
-      section.y + skinHeight(0.62, true) * chordOf(section) * 0.62;
     const x = ahead(inner, 0.4);
     const rise = skinY(outer) - skinY(inner);
     const width = outer.z - inner.z;

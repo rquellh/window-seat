@@ -62,7 +62,7 @@ export class Ground {
     });
     this.#trees = this.#addMesh(buildTrees(), leafy);
 
-    this.#towns = createLights(uniforms, townLights(), { far: 26000, repeat: WORLD_REPEAT });
+    this.#towns = createLights(uniforms, townLights(), { far: 26_000, repeat: WORLD_REPEAT });
     this.#streets = createLights(uniforms, streetLights(), { far: 6000, repeat: STREET_REPEAT });
     this.#runway = createLights(uniforms, runwayLights(), { far: 2600, repeat: RUNWAY_REPEAT });
     this.#waterfront = createLights(uniforms, waterfrontLights(), { far: 9000 });
@@ -81,13 +81,15 @@ export class Ground {
   }
 
   /** Too small or too far off to show in a reflection. */
-  get unreflected(): Object3D[] {
+  get unreflected(): Array<Object3D> {
     return [this.#trees, this.#towns.points, this.#streets.points, this.#runway.points];
   }
 
   /** Whether wet tarmac or the river mirrors anything. */
   reflects({ aloft, wet, flown }: Moment): boolean {
-    if (aloft) return false;
+    if (aloft) {
+      return false;
+    }
     return wet ? flown < 1300 : this.#bridge.visible || this.#city.visible;
   }
 
@@ -123,7 +125,7 @@ export class Ground {
     this.#savannah.position.set(toEnd + 92 / Math.tan(azimuth) - 9, 0, 92);
     this.#uniforms.uTerminalX.value = this.#savannah.position.x;
 
-    const lit: [Lights, Mesh][] = [
+    const lit: Array<[Lights, Mesh]> = [
       [this.#ramp, this.#atlanta],
       [this.#waterfront, this.#city],
       [this.#savannahLights, this.#savannah],

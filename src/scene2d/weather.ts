@@ -1,5 +1,6 @@
-/** What the plane flies through, and the rain on the window. */
 import { clamp, mix, mod, smoothstep } from '../math.ts';
+/** What the plane flies through, and the rain on the window. */
+import { must } from '../must.ts';
 import type { Raindrop, Streamer } from './art.ts';
 import { linear, radial } from './canvas.ts';
 import type { Rgb } from './color.ts';
@@ -20,14 +21,20 @@ function cloudColors({ s, palette, sinceBreak }: Frame, bright: number): [Rgb, R
   }
   const top = blend('#979fa6', '#fff0dc', bright);
   const bottom = blend('#7c858e', '#f6cba2', bright);
-  if (sinceBreak < 0) return [top, bottom];
+  if (sinceBreak < 0) {
+    return [top, bottom];
+  }
   const out = smoothstep(0, 1, sinceBreak);
   return [blend(top, '#fff6df', 0.6 * out), blend(bottom, '#ffc488', out)];
 }
 
 function fogAt({ phase }: Frame['s'], cloud: number): number {
-  if (phase === 'climb') return smoothstep(0.08, 0.96, cloud);
-  if (phase === 'descent') return smoothstep(0, 1, cloud) * 0.55;
+  if (phase === 'climb') {
+    return smoothstep(0.08, 0.96, cloud);
+  }
+  if (phase === 'descent') {
+    return smoothstep(0, 1, cloud) * 0.55;
+  }
   return smoothstep(0, 0.9, cloud) * 0.985;
 }
 
@@ -60,7 +67,7 @@ function drawFog(stage: Stage, frame: Frame, fog: number, bright: number): void 
 }
 
 interface StreamerLook {
-  pictures: HTMLCanvasElement[];
+  pictures: Array<HTMLCanvasElement>;
   /** How much of it there is, and how solid. */
   amount: number;
   solid: number;
@@ -77,7 +84,9 @@ function streamerLook(
   const { phase } = s;
   const inCloud = Math.min(1, clamp(s.cloud) * 1.3);
   if (phase === 'cloud') {
-    if (heavy) return { pictures: wisps.gray, amount: inCloud, solid: 0.42 * (1 - bright * 0.6) };
+    if (heavy) {
+      return { pictures: wisps.gray, amount: inCloud, solid: 0.42 * (1 - bright * 0.6) };
+    }
     return { pictures: bright > 0.6 ? wisps.yellow : wisps.white, amount: inCloud, solid: 0.55 };
   }
   const thin = mix(heavy ? 0.17 : 0.55, 0.72, smoothstep(0, 0.5, sinceBreak));
@@ -94,17 +103,21 @@ function drawStreamers(stage: Stage, frame: Frame, bright: number): void {
   const { cx, cy, unit, left, right } = layout;
   const { s, time, reduced } = frame;
   let pace = s.phase === 'descent' ? 0.5 : 1.35;
-  if (reduced) pace = 0.12;
+  if (reduced) {
+    pace = 0.12;
+  }
   for (const [i, streamer] of scatter.streamers.entries()) {
     const look = streamerLook(stage, frame, streamer, i % 3 === 0, bright);
-    if (look.amount < 0.01) continue;
+    if (look.amount < 0.01) {
+      continue;
+    }
     const size = unit * streamer.size * 1.25;
     const span = right - left + size * 2;
     const along = streamer.x * span + time * streamer.speed * unit * pace;
     const x = cx + left - size * 1.5 + mod(along, span);
     const y = cy - unit / 2 - unit * 0.25 + streamer.y * unit * 1.05;
     ctx.globalAlpha = look.amount * look.solid;
-    ctx.drawImage(look.pictures[streamer.shape]!, x, y, size * 1.5, size * 0.62);
+    ctx.drawImage(must(look.pictures[streamer.shape]), x, y, size * 1.5, size * 0.62);
   }
   ctx.globalAlpha = 1;
 }
@@ -112,7 +125,9 @@ function drawStreamers(stage: Stage, frame: Frame, bright: number): void {
 /** The flare of sunlight at the breakthrough. */
 function drawBloom(stage: Stage, { bloom, sunX, sunY, horizonY }: Frame): void {
   const { ctx, layout } = stage;
-  if (bloom <= 0.003) return;
+  if (bloom <= 0.003) {
+    return;
+  }
   ctx.globalCompositeOperation = 'screen';
   const flare = radial(ctx, layout.cx + sunX, horizonY + sunY, layout.unit * 1.05, [
     [0, css('#fffaf0', 0.95 * bloom)],
@@ -130,7 +145,9 @@ export function drawCloud(stage: Stage, frame: Frame): void {
   if (cloud > 0 || (sinceBreak >= 0 && sinceBreak < 4)) {
     const bright = s.phase === 'cloud' ? dawn : 1;
     const fog = fogAt(s, cloud);
-    if (fog > 0.002) drawFog(stage, frame, fog, bright);
+    if (fog > 0.002) {
+      drawFog(stage, frame, fog, bright);
+    }
     drawStreamers(stage, frame, bright);
   }
   drawBloom(stage, frame);
@@ -188,11 +205,17 @@ function drawDrop(stage: Stage, frame: Frame, drop: Raindrop, windowX: number, s
 export function drawRain(stage: Stage, frame: Frame): void {
   const { ctx, layout, scatter } = stage;
   const amount = clamp(frame.s.rain);
-  if (amount <= 0.01) return;
+  if (amount <= 0.01) {
+    return;
+  }
   for (const [i, x] of layout.windows.entries()) {
-    if (x - layout.halfW > layout.w) continue;
+    if (x - layout.halfW > layout.w) {
+      continue;
+    }
     for (const drop of scatter.drops) {
-      if (drop.rank * 1.02 <= amount * 1.6) drawDrop(stage, frame, drop, x, i);
+      if (drop.rank * 1.02 <= amount * 1.6) {
+        drawDrop(stage, frame, drop, x, i);
+      }
     }
   }
   ctx.globalAlpha = 1;

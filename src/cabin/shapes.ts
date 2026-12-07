@@ -112,9 +112,9 @@ export function surfaceGrid(
   rows: number,
   place: (u: number, v: number, point: Vector3) => void,
 ): BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+  const positions: Array<number> = [];
+  const uvs: Array<number> = [];
+  const indices: Array<number> = [];
   const point = new Vector3();
   for (let row = 0; row <= rows; row++) {
     for (let column = 0; column <= columns; column++) {
