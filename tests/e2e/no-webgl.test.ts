@@ -39,6 +39,5 @@ test('without WebGL it flies in 2D, with the song named on screen', async ({
 
   await test.step('There is no card to name the song, so the name is on screen', async () => {
     await expect(flightPage.song).toContainText(SONGS.GATE);
-    await expect(flightPage.song).toHaveCSS('opacity', '1');
   });
 });

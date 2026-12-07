@@ -7,6 +7,9 @@ const SITE = `http://127.0.0.1:${PORT}/`;
 // On GitHub's machines there is no GPU, so Chrome draws in software, and slowly.
 const CI = Boolean(process.env.CI);
 const slower = CI ? 3 : 1;
+// So the picture is smaller there too: the same shape, with fewer pixels.
+const desktop = CI ? { width: 800, height: 500 } : { width: 1280, height: 800 };
+const phone = { ...devices['Pixel 7'], ...(CI && { deviceScaleFactor: 1 }) };
 const graphics = CI
   ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
   : ['--use-angle=metal', '--enable-gpu'];
@@ -34,9 +37,9 @@ export default defineConfig({
     {
       name: 'desktop',
       testDir: 'tests/e2e',
-      use: { ...chrome, viewport: { width: 1280, height: 800 } },
+      use: { ...chrome, viewport: desktop },
     },
-    { name: 'phone', testDir: 'tests/e2e', use: { ...devices['Pixel 7'], ...chrome } },
+    { name: 'phone', testDir: 'tests/e2e', use: { ...phone, ...chrome } },
     { name: 'sound', testDir: 'tests/sound', timeout: 240_000 * slower, use: chrome },
   ],
 });

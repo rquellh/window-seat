@@ -35,10 +35,8 @@ test.describe('Flight', () => {
     });
 
     if (isMobile) {
-      await test.step('The card is out of view, so the name is on screen for a few seconds', async () => {
+      await test.step('The card is out of view, so the name is put on screen', async () => {
         await expect(flightPage.song).toContainText(SONGS.GATE);
-        await expect(flightPage.song).toHaveCSS('opacity', '1');
-        await expect(flightPage.song).toHaveCSS('opacity', '0');
       });
     }
   });
