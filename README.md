@@ -15,11 +15,15 @@ Then open http://localhost:8000. There is no build step.
 
 ## Test it
 
-Needs Node 22+, Python 3 and Google Chrome on a Mac. Screenshots go to `test/out/`.
+Needs Node 22+, Python 3 and Google Chrome on a Mac. Run `npm install` once.
 
-    node test/quick.mjs    # under a minute: jumps through the flight taking screenshots
-    node test/flight.mjs   # about 4 minutes: a whole preview flight, controls included
-    node test/sound.mjs    # about a minute: loudness of the music and cabin through the flight
+    npm test              # unit and integration tests: seconds
+    npm run test:e2e      # real Chrome, desktop and phone
+    npm run test:sound    # loudness of the music and cabin through the flight
+    npm run test:all      # everything
+    npm run shots         # screenshots to look at, in tests/out/shots
+
+Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` for the long one.
 
 ## Voice
 

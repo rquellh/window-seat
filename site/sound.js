@@ -778,7 +778,7 @@
     mode = modeFor(st); form = st.phase === 'climb' ? 0 : 1; apply(true);
     return {
       ctx: ctx, pump: pump, update: update, event: event, reset: reset, finale: finale, beatNow: beatNow, stats: stats, fade: fade, setVoice: setVoice,
-      live: function () { return reg.length; }, playing: function () { return cur && radio.list[cur.i]; }, t0: function () { return t0; }, probe: { music: musGate, cabin: cabinLevel },
+      live: function () { return reg.length; }, playing: function () { return cur && radio.list[cur.i]; }, score: function () { return cur ? 'recorded' : recorded() ? 'loading' : 'generated'; }, t0: function () { return t0; }, probe: { music: musGate, cabin: cabinLevel },
       setLevels: function (L) {          // .8 is nominal
         var t = ctx.currentTime;
         musicLevel.gain.setTargetAtTime(Math.pow(L.music / .8, 1.6), t, .06); cabinLevel.gain.setTargetAtTime(Math.pow(L.cabin / .8, 1.6), t, .06);
@@ -845,14 +845,14 @@
         if (starting) { paused = false; return starting; }
         paused = false;
         var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return Promise.resolve();
-        try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return Promise.resolve(); } }
+        if (!AC) return Promise.reject(new Error('no sound'));
+        try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return Promise.reject(e2); } }
         return starting = wake().then(function () {
           eng = Engine(ctx, { state: state, music: WS.music && { list: WS.music.list, get: track } }); eng.setLevels(levels); loadVoice();
           if (paused) { paused = false; pause(); }
           tick(); timer = setInterval(tick, 25);
           document.addEventListener('visibilitychange', tick);
-        }).catch(function () { starting = null; });
+        }).catch(function (e) { starting = eng = null; try { ctx.close(); } catch (_) {} throw e; });
       },
       pause: safe(pause),
       resume: safe(resume),
@@ -866,6 +866,7 @@
         clearTimeout(seekT); seekT = setTimeout(doSeek, 110);
       }),
       playing: safe(function () { return eng && eng.playing(); }, null),
+      score: safe(function () { return eng && eng.score(); }, null),   // recorded, loading or generated
       finish: safe(function () { if (eng && !seekT) eng.finale(); }),
       setLevels: safe(function (L) {
         for (var k in levels) if (L && L[k] != null) levels[k] = clamp(num(L[k], levels[k]), 0, 1);

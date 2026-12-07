@@ -461,6 +461,7 @@
         if (on && (seeked || (red ? abs(rain - rainDrawn) > .02 : time - rainAt > .030 || time < rainAt))) { paintRain(s, time, red); rainAt = time; rainDrawn = rain; }
         shaft.visible = amt > .02; seeked = false;
       },
+      card: function () { return { song: guideFor ? guideFor.title : null, shown: this.songShown() }; },   // the Now Playing card
       songShown: function () { guide.updateWorldMatrix(true, false); var q = new V3(-.054, .0595, 0).applyMatrix4(guide.matrixWorld).project(view.camera); return abs(q.x) < 1 && abs(q.y) < 1; },
       event: function (n) { if (n === 'touchdown') jolt = 1; else if (n === 'gear') jolt = .25; },
       seek: function () { seeked = true; jolt = 0; sx = sv = 0; }

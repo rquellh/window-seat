@@ -3,7 +3,7 @@
 Plain browser JavaScript, no build step. `site/` is everything that ships; `README.md` covers running and testing.
 
 ## Files
-- `site/index.html`: start card, controls, main loop
+- `site/index.html`: the page's markup and styles; `site/app.js`: start card, controls, main loop
 - `site/flight.js`: the timeline, a pure function of time (preview 180 s, full 2700 s), and its events
 - `site/view.js`: the shared camera
 - `site/outside.js`: sky, clouds, ground, wing
@@ -29,12 +29,16 @@ forward (left) end drops. Positive bank = right wing down, more ground shows.
 - Any moment must look right when jumped to directly, since the flight can be scrubbed.
 - Keep playing in a hidden tab (timing comes from a Worker).
 - Aim for under about 12 ms a frame at 1280x800, dpr 2, on an Apple laptop. Reduced motion: no shake, flash or streaks.
-- `test/*.mjs` strip the outer `{ }` block of index.html's main script to reach its variables; keep that block's shape.
+- `site/app.js` exposes `window.flightReport()` so tests can tell what is drawn and playing.
 
 ## Music
 Many artists, similar vibe. Only CC0 or CC BY tracks, credited through `music.js`. MP3.
-Track 1's beat lands on the breakthrough. `node test/sound.mjs` measures loudness: cabin about 3 dB or more under the
+Track 1's beat lands on the breakthrough. `npm run test:sound` checks loudness: cabin about 3 dB or more under the
 music once above the clouds.
+
+## Tests
+Use the `test-planning` skill to decide what to test, then `vitest-testing` or `e2e-testing` to write it. Commands are in
+`README.md`.
 
 ## Look
 Painted, animated-film feel with real depth. The raindrops on the window are a favourite: keep them.
