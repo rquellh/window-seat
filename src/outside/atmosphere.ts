@@ -56,11 +56,11 @@ function updateDeck(uniforms: Uniforms, m: Moment): void {
   }
   const { alt, above, deckOpen, time, turb } = m;
   const descending = m.phase === 'descent';
-  const gap = descending ? mix(250, 450, above) : 70 + 380 * smoothstep(8500, 19_000, alt);
+  const gap = descending
+    ? mix(360, 450, smoothstep(0, 1, above))
+    : 70 + 380 * smoothstep(8500, 19_000, alt);
   uniforms.uCameraY.value = 345 + gap + turb * 2 * Math.sin(time * 4.4);
-  uniforms.uOpen.value = descending ? 1 : deckOpen * 0.95;
-  uniforms.uCloudAmount.value = descending ? smoothstep(0, 0.4, above) : 1;
-  uniforms.uTower.value = descending ? above : 1;
+  uniforms.uOpen.value = deckOpen * 0.95;
   uniforms.uLightDir.value
     .copy(uniforms.uSun.value)
     .multiplyScalar(0.62)
@@ -134,7 +134,7 @@ function updateFog(uniforms: Uniforms, m: Moment): void {
 
   uniforms.uFogSun.value = 1;
   if (descending) {
-    uniforms.uFogSun.value = 0.15;
+    uniforms.uFogSun.value = 0.4;
   }
   if (phase === 'cloud') {
     uniforms.uFogSun.value = smoothstep(0.35, 1, m.k);

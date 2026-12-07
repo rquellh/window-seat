@@ -27,7 +27,7 @@ const PLANS: Record<FlightKind, Array<number>> = {
 const KEYS = {
   alt: [0, 0, 0, 600, 9000, 16_000, 27_000, 27_000, 27_000, 4500, 0, 0],
   speed: [0, 0, 0.08, 0.4, 0.6, 0.8, 1, 1, 1, 0.6, 0.35, 0],
-  pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, -2, 3, 0],
+  pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, 1.5, 3, 0],
   engine: [0.12, 0.15, 0.3, 1, 0.8, 0.6, 0.42, 0.42, 0.42, 0.28, 0.3, 0.08],
   rain: [1, 1, 1, 0.9, 0, 0, 0, 0, 0, 0, 0, 0],
   sun: [0, 0.02, 0.04, 0.06, 0.1, 0.16, 0.35, 0.4, 0.55, 0.8, 0.95, 1],
@@ -36,6 +36,9 @@ const KEYS = {
 
 /** Seconds it takes to come out of the top of the cloud. */
 const EMERGE = 1.8;
+
+/** How far through the descent the plane is in the middle of the cloud over Savannah. */
+export const LAYER = 0.54;
 
 /** The takeoff roll, with the nose coming up at its end. */
 function roll(k: number) {
@@ -49,8 +52,11 @@ function roll(k: number) {
   };
 }
 
-/** How deep in cloud. The deck lies between 3000 and 9000 ft leaving Atlanta, and is only wisps by Savannah. */
-function cloudAt(phase: Phase, k: number, sky: number): number {
+/**
+ * How deep in cloud. The deck lies between 3000 and 9000 ft leaving Atlanta. The soft layer over Savannah is `fromLayer`
+ * seconds away: for a moment it hides everything, as the view from up high gives way to the ground nearby.
+ */
+function cloudAt(phase: Phase, k: number, sky: number, fromLayer: number): number {
   if (phase === 'cloud') {
     return clamp(k / 0.25);
   }
@@ -58,7 +64,7 @@ function cloudAt(phase: Phase, k: number, sky: number): number {
     return clamp(1 - sky / EMERGE);
   }
   if (phase === 'descent') {
-    return 0.35 * Math.sin(Math.PI * k) ** 4;
+    return 1 - smoothstep(0.8, 7.5, Math.abs(fromLayer));
   }
   return 0;
 }
@@ -86,14 +92,12 @@ function turbulenceAt(phase: Phase, k: number): number {
   return phase === 'final' ? 0.12 : 0;
 }
 
-function bankAt(phase: Phase, k: number): number {
+/** `turn` is how far through the slow turn toward the runway the plane is. */
+function bankAt(phase: Phase, k: number, turn: number): number {
   if (phase === 'climb') {
     return 9 * Math.sin(Math.PI * k);
   }
-  if (phase === 'final') {
-    return 11 * Math.sin(Math.PI * clamp(k * 1.6)) ** 2;
-  }
-  return 0;
+  return turn < 1 ? 6 * Math.sin(Math.PI * turn) ** 2 : 0;
 }
 
 export function createFlight(kind: FlightKind): Flight {
@@ -101,6 +105,8 @@ export function createFlight(kind: FlightKind): Flight {
   const startOf = (phase: Phase): number => must(starts[PHASES.indexOf(phase)]);
   const duration = must(starts.at(-1));
   const breakthrough = startOf('climb');
+  const layer = mix(startOf('descent'), startOf('final'), LAYER);
+  const turnEnd = mix(startOf('final'), startOf('rollout'), 0.6);
   const events: Array<FlightEvent> = [
     { name: 'welcome', t: 5 },
     { name: 'chime', t: startOf('taxi') },
@@ -141,11 +147,11 @@ export function createFlight(kind: FlightKind): Flight {
       sun,
       music: phase === 'climb' ? 0.12 + 0.88 * clamp(sky / EMERGE) : key(KEYS.music),
       ...(phase === 'roll' && roll(k)),
-      cloud: cloudAt(phase, k, sky),
+      cloud: cloudAt(phase, k, sky, t - layer),
       above: aboveAt(phase, k, sky),
       deckOpen: phase === 'cruise2' ? k : Number(t >= startOf('descent')),
       turb: turbulenceAt(phase, k),
-      bank: bankAt(phase, k),
+      bank: bankAt(phase, k, clamp((t - layer) / (turnEnd - layer))),
       sky,
       gear: phase === 'final' ? k > 0.02 : t < startOf('cloud') || phase === 'rollout',
       belt: t < startOf('cruise') || phase === 'turbulence' || t >= startOf('descent'),

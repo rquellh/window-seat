@@ -1,13 +1,23 @@
 /** The seats ahead, and the armrests. */
 import { DoubleSide, Group } from 'three';
 import type { Mesh, ShaderMaterial } from 'three';
-import { smoothstep } from '../math.ts';
 import { float } from './glsl.ts';
 import type { Kit } from './kit.ts';
 import { SEAT, TRAY_Y } from './layout.ts';
-import { createPocket } from './pocket.ts';
+import { addPouch, createPocket } from './pocket.ts';
 import type { Pocket } from './pocket.ts';
-import { addMesh, bend, roundedBox, slab } from './shapes.ts';
+import {
+  bodyGeometry,
+  COVER,
+  coverGeometry,
+  HOUSING,
+  housingGeometry,
+  ON_SEAT,
+  pipingGeometry,
+  POUCH,
+  SEAM,
+} from './seatback.ts';
+import { addMesh, roundedBox, slab } from './shapes.ts';
 
 /** Plastics shared by the seats and the tray. */
 export interface Plastics {
@@ -38,105 +48,111 @@ export function createPlastics(kit: Kit): Plastics {
 }
 
 const CLOTH_PAINT = /* glsl */ `
-  // stitching down both sides
-  float qz = abs(p.z - ${float(SEAT.z)});
-  float st = smoothstep(.0028, .0008, abs(qz - .150));
-  ao *= 1. - .5 * st;
-  alb *= 1. + .25 * smoothstep(.004, .002, abs(qz - .1545));
+  ${ON_SEAT}
+  // the tray's housing is let into it
+  vec2 hd = abs(q.zy - vec2(0., ${float((HOUSING.top + HOUSING.bottom) / 2)}))
+    - vec2(${float(HOUSING.half)}, ${float((HOUSING.top - HOUSING.bottom) / 2)}) + ${float(HOUSING.radius)};
+  float hole = length(max(hd, 0.)) + min(max(hd.x, hd.y), 0.) - ${float(HOUSING.radius)};
+  if (q.x < .05) {
+    if (hole < -.003) discard;
+    ao *= .62 + .38 * smoothstep(-.002, .013, hole);
+
+    // the seam under the headrest, with a row of stitches on either side
+    float seam = q.y - ${float(SEAM.y)} + ${float(SEAM.sag)} * q.z * q.z;
+    ao *= 1. - .5 * smoothstep(.0028, .0006, abs(seam));
+    float dash = smoothstep(.16, .26, abs(fract(q.z * 170.) - .5));
+    alb *= 1. + .6 * dash * smoothstep(.0013, .0005, abs(abs(seam) - .0065));
+
+    // in the shade of the cover, the pocket, and the things in it
+    float under = max(abs(q.z) - ${float(COVER.half)}, ${float(COVER.hem)} - q.y);
+    ao *= .6 + .4 * smoothstep(-.002, .014, under);
+    vec2 pd = abs(q.zy - vec2(0., ${float((POUCH.top + POUCH.bottom) / 2)}))
+      - vec2(${float(POUCH.half)}, ${float((POUCH.top - POUCH.bottom) / 2)}) + .02;
+    float pouch = length(max(pd, 0.)) + min(max(pd.x, pd.y), 0.) - .02;
+    ao *= .55 + .45 * smoothstep(-.006, .016, pouch);
+  }
 `;
 
 const COVER_PAINT = /* glsl */ `
-  // hangs over the front of either headrest, down to a wavy hem
-  float hz = p.z - ${float(SEAT.z)};
-  if (hz < -.25) hz += .5;
-  float hy = p.y - ${float(TRAY_Y + 0.283)};
-  float hem = .0015 * cos(hz * 30.);
-  if (abs(hz) > .112 || hy < hem) discard;
-
-  // two stripes and a seam
-  float tr = hy - hem;
-  float stripes = smoothstep(.0035, .0025, abs(tr - .013)) + .8 * smoothstep(.0016, .0010, abs(tr - .0205));
+  ${ON_SEAT}
+  // two stripes and a stitched hem
+  float tr = q.y - ${float(COVER.hem)} - .001 * cos(q.z * 34. + .6);
+  float stripes = smoothstep(.0035, .0025, abs(tr - .015)) + .8 * smoothstep(.0016, .0008, abs(tr - .0225));
   alb = mix(alb, vec3(.22, .09, .05), stripes);
-  alb *= 1. - .35 * smoothstep(.0025, .001, tr);
-  ao *= 1. + .06 * sin(hz * 70. + p.y * 20.);
+  float edge = min(tr, ${float(COVER.half)} - abs(q.z));
+  ao *= 1. - .16 * smoothstep(.0012, .0004, abs(edge - .005));
+  ao *= 1. + .09 * sin(q.z * 52. + 1.) * smoothstep(.05, .0, tr);
 `;
 
-const RECESS_PAINT = /* glsl */ `
-  float ry = p.y - ${float(TRAY_Y)};
-  ao *= .55 + .45 * smoothstep(.135, .09, ry);
-  ao *= .6 + .4 * smoothstep(0., .06, ry);
+const HOUSING_PAINT = /* glsl */ `
+  ${ON_SEAT}
+  // the lip shades the floor
+  float down = ${float(HOUSING.top - 0.011)} - q.y, in1 = ${float(HOUSING.half - 0.011)} - abs(q.z);
+  float curve = ${float(HOUSING.radius - 0.011)};
+  float inside = smoothstep(-.001, .0015, curve - length(max(curve - vec2(in1, down), 0.)));
+  float shade = .42 + .58 * smoothstep(0., .03, down);
+  shade *= q.z > 0. ? .55 + .45 * smoothstep(0., .022, in1) : 1.;
+  // and the tray, when it is down, keeps the light from what is behind it
+  shade *= .12 + .88 * smoothstep(-.014, .018, q.y);
+  ao *= mix(1., shade * .85, inside);
 `;
 
 interface SeatMaterials {
   cloth: ShaderMaterial;
+  piping: ShaderMaterial;
   cover: ShaderMaterial;
-  shell: ShaderMaterial;
+  housing: ShaderMaterial;
 }
 
-/** The headrest, or with `extra` size the cover over it. */
-function headrest(extra: number) {
-  const box = roundedBox(0.098 + extra, 0.18 + extra, 0.31 + extra, 0.046 + extra / 2);
-  return bend(box, (point) => {
-    const side = point.z / 0.15;
-    point.x -= 0.012 * side * side;
-    point.z *= 1 - 0.12 * smoothstep(0, 0.085, point.y);
-  });
-}
-
-function addSeat(row: Group, z: number, { cloth, cover, shell }: SeatMaterials): Group {
+function addSeat(row: Group, z: number, materials: SeatMaterials): Group {
   const seat = new Group();
   seat.position.z = z;
   row.add(seat);
-  const cushion = bend(roundedBox(0.125, 0.95, 0.466, 0.058), (point) => {
-    const high = smoothstep(0.1, 0.475, point.y);
-    const side = point.z / 0.233;
-    point.z *= 1 - 0.13 * high * high;
-    point.x += 0.035 * side * side * (point.x < 0 ? 1 : 0.2);
-  });
-  addMesh(seat, cushion, cloth, [0.0655, -0.215, 0]);
-  addMesh(seat, headrest(0), cloth, [0.052, 0.285, 0]);
-  addMesh(seat, headrest(0.005), cover, [0.052, 0.285, 0]);
-  const back = slab({ w: 0.372, h: 0.66, d: 0.02, radius: 0.07, bevel: 0.008 });
-  addMesh(seat, back, shell, [0.003, -0.165, 0]).rotation.y = -Math.PI / 2;
+  addMesh(seat, bodyGeometry(), materials.cloth);
+  addMesh(seat, pipingGeometry(), materials.piping);
+  addMesh(seat, coverGeometry(), materials.cover);
+  addMesh(seat, housingGeometry(), materials.housing);
   return seat;
 }
 
-/** Where the tray stows, and its latch. */
-function addRecess(kit: Kit, seat: Group, shell: ShaderMaterial): void {
-  const material = kit.surface({
-    color: '#766a60',
-    detail: kit.speckle,
-    detailScale: 10,
-    detailAmount: 0.1,
-    shine: 0.2,
-    roughness: 0.8,
-    paint: RECESS_PAINT,
-  });
-  const recess = slab({ w: 0.315, h: 0.15, d: 0.004, radius: 0.026, bevel: 0.0015 });
-  addMesh(seat, recess, material, [-0.0075, 0.064, 0]).rotation.y = -Math.PI / 2;
-  const latch = slab({ w: 0.05, h: 0.014, d: 0.012, radius: 0.006, bevel: 0.003 });
-  addMesh(seat, latch, shell, [-0.014, 0.124, 0]).rotation.y = -Math.PI / 2;
+/** The latch that holds the tray when it is up, on the housing's lip. It is turned aside. */
+function addLatch(seat: Group, { shell, dark }: Plastics): void {
+  const latch = new Group();
+  latch.position.set(-0.003, HOUSING.top - 0.004, 0);
+  latch.rotation.y = -Math.PI / 2;
+  seat.add(latch);
+  addMesh(latch, slab({ w: 0.034, h: 0.022, d: 0.008, radius: 0.011, bevel: 0.002 }), dark);
+  const knob = slab({ w: 0.0125, h: 0.04, d: 0.01, radius: 0.0058, bevel: 0.0025 });
+  knob.translate(0, -0.011, 0);
+  addMesh(latch, knob, shell, [0, 0, 0.007]).rotation.z = 1.2;
 }
 
 /** The seat ahead and the one beside it. Returns the pocket of the one ahead. */
-export function addSeats(kit: Kit, { shell }: Plastics): Pocket {
+export function addSeats(kit: Kit, plastics: Plastics): Pocket {
   const row = new Group();
   row.position.set(SEAT.x, TRAY_Y, SEAT.z);
-  row.rotation.z = 0.085; // leaning back
+  row.rotation.z = SEAT.lean;
   kit.scene.add(row);
 
+  const weave = { detail: kit.fabric, shine: 0.05, roughness: 1, wrap: 0.3 };
   const materials = {
-    shell,
     cloth: kit.surface({
       color: '#34455a',
-      detail: kit.fabric,
+      ...weave,
       detailScale: 26,
       detailAmount: 0.34,
-      shine: 0.05,
-      roughness: 1,
-      rim: 0.42,
-      wrap: 0.3,
+      rim: 0.3,
       paint: CLOTH_PAINT,
+    }),
+    piping: kit.surface({ color: '#4c6077', ...weave, rim: 0.3 }),
+    housing: kit.surface({
+      color: '#85786c',
+      detail: kit.speckle,
+      detailScale: 10,
+      detailAmount: 0.1,
+      shine: 0.14,
+      roughness: 0.9,
+      paint: HOUSING_PAINT,
     }),
     cover: kit.surface({
       color: '#cfbfa4',
@@ -151,9 +167,11 @@ export function addSeats(kit: Kit, { shell }: Plastics): Pocket {
     }),
   };
   const ahead = addSeat(row, 0, materials);
-  addRecess(kit, ahead, shell);
+  addLatch(ahead, plastics);
   const pocket = createPocket(kit, ahead);
-  addSeat(row, -0.5, materials);
+  const beside = addSeat(row, -SEAT.spacing, materials);
+  addLatch(beside, plastics);
+  addPouch(kit, beside);
   return pocket;
 }
 

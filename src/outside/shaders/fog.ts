@@ -25,8 +25,8 @@ vec2 fogPoint() {
 float fogAmount(float thickness) {
   return mix(
     smoothstep(thickness * 0.72, thickness * 0.72 + 0.28, uCloud),
-    smoothstep(thickness * 0.6 - 0.3, thickness * 0.6 + 0.55, uCloud)
-      * 0.6
+    smoothstep(thickness * 0.6 - 0.3, thickness * 0.6 + 0.4, uCloud)
+      * mix(0.6, 1.0, smoothstep(0.6, 1.0, uCloud))
       * smoothstep(0.0, 0.2, uCloud),
     uSoft
   );
@@ -39,6 +39,10 @@ vec3 fogColor(vec2 q, float thickness) {
     mix(uFogColor, vec3(0.72, 0.62, 0.74), 0.30) * vec3(0.9, 0.9, 0.98),
     smoothstep(0.1, 0.95, thickness)
   );
+  // Dusk in the soft layer: darker below, and in its folds.
+  vec3 dusk = mix(vec3(0.56, 0.55, 0.74), vec3(0.94, 0.9, 0.92), smoothstep(0.15, 0.62, q.y))
+    * mix(1.06, 0.86, thickness);
+  tint *= mix(vec3(1.0), dusk, uSoft);
   return screenBlend(
     tint,
     uFloodColor * uFogSun * (exp(-fromSun * fromSun * 14.0) * 0.7 + exp(-fromSun * 2.4) * 0.35)

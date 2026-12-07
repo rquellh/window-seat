@@ -50,7 +50,7 @@ function skyUniforms() {
     uFloodColor: vector(1, 0.67, 0.3),
     uCloud: uniform(0),
     uFlood: uniform(0),
-    /** 1 is wisps that never hide everything. */
+    /** 1 is a soft layer, which hides everything only at its thickest. */
     uSoft: uniform(0),
     uFogSun: uniform(0),
     uRain: uniform(0),

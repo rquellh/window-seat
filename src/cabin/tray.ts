@@ -24,13 +24,13 @@ interface Arrangement {
 }
 
 const DESKTOP: Arrangement = {
-  drink: { x: 0.56, z: 0.312 },
-  notebook: { x: 0.505, z: 0.165 },
+  drink: { x: 0.485, z: 0.282 },
+  notebook: { x: 0.53, z: 0.138 },
   turn: -0.12,
 };
 const PHONE: Arrangement = {
-  drink: { x: 0.425, z: 0.3 },
-  notebook: { x: 0.52, z: 0.18 },
+  drink: { x: 0.425, z: 0.268 },
+  notebook: { x: 0.54, z: 0.14 },
   turn: -0.12,
 };
 
@@ -71,10 +71,10 @@ class TrayTop {
     // the groove round the edge
     g.lineWidth = 5;
     g.strokeStyle = 'rgba(40,28,22,.42)';
-    this.outline(38, 46);
+    this.outline(38);
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(255,246,228,.5)';
-    this.outline(42.5, 43);
+    this.outline(42.5);
     // the seat's shade on the far edge
     g.fillStyle = withStops(g.createLinearGradient(0, 0, 0, height), [
       [0, 'rgba(30,20,20,.55)'],
@@ -84,11 +84,11 @@ class TrayTop {
     g.fillRect(0, 0, width, height);
   }
 
-  private outline(margin: number, radius: number): void {
+  private outline(margin: number): void {
     const { g } = this;
     const { width, height } = g.canvas;
     g.beginPath();
-    g.roundRect(margin, margin, width - 2 * margin, height - 2 * margin, radius);
+    g.roundRect(margin, margin, width - 2 * margin, height - 2 * margin, 45);
     g.stroke();
   }
 
@@ -117,13 +117,13 @@ class TrayTop {
     g.rotate(turn);
     g.filter = 'blur(9px)';
     g.fillStyle = 'rgba(28,18,18,.66)';
-    g.fillRect(-0.125, -0.078, 0.237, 0.166);
+    g.fillRect(-0.114, -0.071, 0.216, 0.151);
     g.restore();
   }
 }
 
-const CORNER = 0.026;
 const EDGE = 0.0055;
+const CORNER = TRAY.radius - EDGE;
 
 const TOP_PAINT = /* glsl */ `
   n = vec3(0., 1., 0.);
@@ -141,7 +141,7 @@ function addPlate(kit: Kit, tray: Group, map: CanvasTexture): void {
     shine: 0.4,
     rim: 0.12,
   });
-  const plate = slab({ w: LENGTH, h: DEPTH, d: 0.015, radius: 0.03, bevel: 0.005 });
+  const plate = slab({ w: LENGTH, h: DEPTH, d: 0.015, radius: TRAY.radius, bevel: 0.005 });
   plate.rotateX(-Math.PI / 2);
   plate.rotateY(-Math.PI / 2);
   addMesh(tray, plate, plastic, [
@@ -165,16 +165,24 @@ function addPlate(kit: Kit, tray: Group, map: CanvasTexture): void {
   addMesh(tray, top, painted, [0, 0.0003, 0]);
 }
 
-/** The arms that hold the tray up, from a hinge low on the seat. */
-function addArms(tray: Group, { shell, dark }: Plastics): void {
-  for (const z of [TRAY.z1 + 0.006, TRAY.z0 - 0.006]) {
-    const hinge = new Vector3(SEAT.x + 0.028, TRAY_Y - 0.155, z);
-    const end = new Vector3(SEAT.x - 0.2, TRAY_Y - 0.014, z);
-    const bar = roundedBox(hinge.distanceTo(end) + 0.02, 0.016, 0.008, 0.0039);
-    const arm = addMesh(tray, bar, dark, [(hinge.x + end.x) / 2, (hinge.y + end.y) / 2, z]);
-    arm.rotation.z = Math.atan2(end.y - hinge.y, end.x - hinge.x) + Math.PI;
-    const pivot = new CylinderGeometry(0.011, 0.011, 0.012, 24);
-    addMesh(tray, pivot, shell, [end.x, end.y + 0.004, z]).rotation.x = Math.PI / 2;
+/** Where the arms hold the tray, at its sides, and where they turn on the sides of the seat. */
+const HELD = new Vector3(TRAY.x1 - 0.03, TRAY_Y - 0.0085, (TRAY.z1 - TRAY.z0) / 2);
+const HINGE = new Vector3(SEAT.x + 0.068, TRAY_Y - 0.091, 0.213);
+
+/** The two slim arms that hold the tray up. Swung down, they would stow it upright in its hollow. */
+function addArms(tray: Group, { shell }: Plastics): void {
+  const x = HELD.x - HINGE.x;
+  const y = HELD.y - HINGE.y;
+  const bar = roundedBox(Math.hypot(x, y) + 0.014, 0.014, 0.007, 0.0034);
+  bar.rotateZ(Math.atan2(y, x));
+  const pinLength = HINGE.z - HELD.z + 0.004;
+  const pin = new CylinderGeometry(0.0045, 0.0045, pinLength, 20);
+  pin.rotateX(Math.PI / 2);
+  for (const side of [-1, 1]) {
+    const z = SEAT.z + side * HINGE.z;
+    addMesh(tray, bar, shell, [HINGE.x + x / 2, HINGE.y + y / 2, z]);
+    const pinZ = SEAT.z + side * (HINGE.z - pinLength / 2);
+    addMesh(tray, pin, shell, [HELD.x, HELD.y, pinZ]);
   }
 }
 
@@ -219,7 +227,7 @@ export function createTray(kit: Kit, plastics: Plastics): Tray {
   return {
     resize(narrow, phone) {
       tray.position.x = -0.07 * narrow * narrow;
-      tray.position.z = 0.045 * narrow * narrow;
+      tray.position.z = 0.08 * narrow ** 4;
       arrange(phone ? PHONE : DESKTOP);
     },
     update(s, frame) {
