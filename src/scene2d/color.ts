@@ -1,5 +1,6 @@
-/** Colors, and how they change as the sun sinks. */
 import { clamp, mix } from '../math.ts';
+/** Colors, and how they change as the sun sinks. */
+import { must } from '../must.ts';
 
 export type Rgb = readonly [number, number, number];
 /** A color as '#rrggbb' or as three numbers up to 255. */
@@ -55,15 +56,17 @@ const SCRIPT = {
   sun: ['#fff3cf', '#ffe9b5', '#ffd28c', '#ffae6a', '#ff8f5e', '#e8927c'],
   /** What the window throws into the cabin. */
   cast: ['#ffc98a', '#ffb877', '#ff9868', '#f58074', '#a06a92', '#586aa4'],
-} satisfies Record<string, string[]>;
+} satisfies Record<string, Array<string>>;
 
 export type Palette = Record<keyof typeof SCRIPT, Rgb>;
 
 export function paletteAt(sun: number): Palette {
   let i = 0;
-  while (i < SUN_KEYS.length - 2 && sun > SUN_KEYS[i + 1]!) i++;
-  const k = clamp((sun - SUN_KEYS[i]!) / (SUN_KEYS[i + 1]! - SUN_KEYS[i]!));
-  const at = (colors: string[]): Rgb => blend(colors[i]!, colors[i + 1]!, k);
+  while (i < SUN_KEYS.length - 2 && sun > must(SUN_KEYS[i + 1])) {
+    i++;
+  }
+  const k = clamp((sun - must(SUN_KEYS[i])) / (must(SUN_KEYS[i + 1]) - must(SUN_KEYS[i])));
+  const at = (colors: Array<string>): Rgb => blend(must(colors[i]), must(colors[i + 1]), k);
   return {
     zenith: at(SCRIPT.zenith),
     upper: at(SCRIPT.upper),

@@ -14,7 +14,7 @@ export function buildTrees(): InstancedBufferGeometry {
     .add(new IcosahedronGeometry(0.66, 0), '#3b4b43', place([-0.6, 1.1, -0.25]))
     .build();
   const random = createRandom(3);
-  const trees: number[] = [];
+  const trees: Array<number> = [];
   for (let i = 0; i < COUNT; i++) {
     const z = 168 + random() ** 1.7 * 700;
     trees.push(random() * TREE_REPEAT, 0, z, 2.6 + random() * random() * 4.2);

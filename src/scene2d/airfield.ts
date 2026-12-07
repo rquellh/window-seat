@@ -1,6 +1,7 @@
 import { createFlight } from '../flight.ts';
 /** The ground at either airport. Distances out from the window are in `z`, where 1 is close. */
 import { mod, smoothstep } from '../math.ts';
+import { must } from '../must.ts';
 import type { FlightKind, SceneState } from '../types.ts';
 import type { Stop } from './canvas.ts';
 import { FULL_TURN } from './canvas.ts';
@@ -33,7 +34,7 @@ function placeField({ layout }: Stage, { s, motion, inRain }: Frame, alpha: numb
   };
 }
 
-function landColors({ palette }: Frame, wet: boolean): Stop[] {
+function landColors({ palette }: Frame, wet: boolean): Array<Stop> {
   if (wet) {
     return [
       [0, css('#b09c80')],
@@ -59,17 +60,21 @@ function drawTrees(stage: Stage, { s }: Frame, field: Field): void {
     const rows = field.wet ? [trees, trees, ...suburbs] : [trees, trees, trees, trees];
     for (const [i, z] of [190, 120, 78, 54].entries()) {
       ctx.globalAlpha = field.alpha * smoothstep(8, 120, s.alt) * (0.45 + i * 0.16);
-      drawStrip(stage, rows[i]!, field.offset(z) + i * 130, field.y(z), 0.45 + i * 0.12);
+      drawStrip(stage, must(rows[i]), field.offset(z) + i * 130, field.y(z), 0.45 + i * 0.12);
     }
   }
   ctx.globalAlpha = field.alpha;
   drawStrip(stage, trees, field.offset(36), field.y(36));
-  if (field.wet && s.alt > 8) drawStrip(stage, suburbs[0], field.offset(24) + 80, field.y(24));
+  if (field.wet && s.alt > 8) {
+    drawStrip(stage, suburbs[0], field.offset(24) + 80, field.y(24));
+  }
 }
 
 /** How much the plane is still at the gate. */
 function atGate({ phase, k }: SceneState): number {
-  if (phase === 'boarding') return 1;
+  if (phase === 'boarding') {
+    return 1;
+  }
   return phase === 'taxi' ? 1 - smoothstep(0.62, 1, k) : 0;
 }
 
@@ -124,13 +129,17 @@ function drawGate(stage: Stage, frame: Frame, field: Field, alpha: number): void
     [0.5, css('#6c7276', 0.9)],
     [1, css('#515860', 0.95)],
   ]);
-  if (alpha <= 0.01) return;
+  if (alpha <= 0.01) {
+    return;
+  }
   const ramp = { offset: field.offset(9) - unit * 1.1, y: top, scale: 1, squash: 1 };
   drawStrip(stage, atlanta.ramp, ramp.offset, ramp.y);
   drawReflection(stage, atlanta.ramp, ramp, alpha * 0.34);
   ctx.globalAlpha = alpha;
   drawPavement(stage, field);
-  if (!frame.reduced) drawSplashes(stage, field, frame.time, alpha);
+  if (!frame.reduced) {
+    drawSplashes(stage, field, frame.time, alpha);
+  }
   ctx.globalAlpha = alpha;
   const carts = {
     offset: field.offset(4.4) - unit * 0.75,
@@ -164,7 +173,9 @@ function drawRunway(stage: Stage, frame: Frame, field: Field): void {
   ]);
   const line = wet ? 'rgba(236,228,210,.75)' : 'rgba(226,214,220,.5)';
   fill(line, field.y(2.75), field.y(2.66) - field.y(2.75));
-  if (field.y(2.2) >= unit * 0.8) return;
+  if (field.y(2.2) >= unit * 0.8) {
+    return;
+  }
   // Marks streaking by.
   const length = unit * (0.14 + (reduced ? 0 : s.speed * 0.9));
   ctx.fillStyle = wet ? 'rgba(60,70,60,.28)' : 'rgba(10,16,34,.35)';
@@ -193,7 +204,9 @@ function drawLights(stage: Stage, frame: Frame, field: Field, row: LightRow, alp
   const gap = (row.gap * unit) / z;
   const r = (row.radius * unit) / z;
   const y = field.y(z) - (row.up * unit) / z;
-  if (y > unit * 0.75) return;
+  if (y > unit * 0.75) {
+    return;
+  }
   ctx.globalCompositeOperation = 'lighter';
   const start = viewLeft + mod(field.offset(z) - viewLeft, gap) - gap;
   for (let x = start; x < viewRight + gap; x += gap) {
@@ -216,17 +229,23 @@ export function drawAirfield(stage: Stage, frame: Frame, alpha: number): void {
   fillBand(stage, land, landColors(frame, field.wet));
   drawTrees(stage, frame, field);
   const gate = atGate(frame.s);
-  if (gate > 0) drawGate(stage, frame, field, alpha * gate);
+  if (gate > 0) {
+    drawGate(stage, frame, field, alpha * gate);
+  }
   const runway = (1 - gate) * alpha;
   if (runway > 0.01) {
     ctx.globalAlpha = runway;
     drawRunway(stage, frame, field);
-    const rows: LightRow[] = [
+    const rows: Array<LightRow> = [
       { z: 8.8, gap: 2.3, glow: glows.blue, radius: 0.16, up: 0.02 },
       { z: 2.9, gap: 2.6, glow: glows.white, radius: 0.16, up: 0.1 },
     ];
-    if (!field.wet) rows.push({ z: 22, gap: 5.1, glow: glows.amber, radius: 0.3, up: 0.5 });
-    for (const row of rows) drawLights(stage, frame, field, row, runway);
+    if (!field.wet) {
+      rows.push({ z: 22, gap: 5.1, glow: glows.amber, radius: 0.3, up: 0.5 });
+    }
+    for (const row of rows) {
+      drawLights(stage, frame, field, row, runway);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -234,7 +253,7 @@ export function drawAirfield(stage: Stage, frame: Frame, alpha: number): void {
 /** Seconds from touchdown to the end. */
 function rolloutSeconds(kind: FlightKind): number {
   const { events, duration } = createFlight(kind);
-  return duration - events.find((event) => event.name === 'touchdown')!.t;
+  return duration - must(events.find((event) => event.name === 'touchdown')).t;
 }
 
 const ROLLOUT: Record<FlightKind, number> = {
@@ -246,7 +265,9 @@ const ROLLOUT: Record<FlightKind, number> = {
 function distanceLeft({ t, p, phase, k }: SceneState): number {
   const kind = p > 0 && t / p > 500 ? 'full' : 'preview';
   const length = 0.35 * ROLLOUT[kind];
-  if (phase === 'rollout') return length * (0.5 - (k - k * k * k + (k * k * k * k) / 2));
+  if (phase === 'rollout') {
+    return length * (0.5 - (k - k * k * k + (k * k * k * k) / 2));
+  }
   return length * 0.5 + (1 - k) * 8;
 }
 

@@ -67,7 +67,7 @@ function createWidener(studio: Studio, to: AudioNode): GainNode {
 function createOutputs(studio: Studio, to: AudioNode) {
   const gate = studio.gain(1, to);
   const duck = studio.gain(1, gate);
-  const shade = studio.filter('lowpass', 15000, 0.5, duck);
+  const shade = studio.filter('lowpass', 15_000, 0.5, duck);
   const full = createWidener(studio, shade);
 
   const speaker = studio.gain(0, duck);
@@ -186,7 +186,7 @@ export function createMixer(studio: Studio, to: AudioNode) {
 
   const bassOut = studio.gain(1, tape.tape);
   const drumOut = studio.gain(1, tape.tape);
-  const drumTone = studio.filter('lowpass', 12000, 0.6, drumOut);
+  const drumTone = studio.filter('lowpass', 12_000, 0.6, drumOut);
   drumTone.connect(studio.gain(0.09, reverbs.room));
   const drumGrit = studio.shaper((x) => Math.tanh(1.8 * x) / 1.6, drumTone, '2x');
 
@@ -224,11 +224,11 @@ export function mixFor(mixer: Mixer, state: SceneState, recorded: boolean, turn:
   turn(mixer.openHall.gain, open, 0.15);
   const dust = (recorded ? 0.3 : 1) * mix(0.03, 0.2, open);
   turn(mixer.dust.gain, dust * (phase === 'cloud' ? 0.3 : 1), 0.3);
-  turn(mixer.shade.frequency, mix(15000, 2100, smoothstep(0, 1, state.shade) ** 0.6), 0.18);
+  turn(mixer.shade.frequency, mix(15_000, 2100, smoothstep(0, 1, state.shade) ** 0.6), 0.18);
 
   const mellow = mellowness(state);
   turn(mixer.rhodesTone.frequency, mix(4600, 3000, mellow), 1.5);
-  turn(mixer.tone.frequency, mix(13000, 7200, mellow), 1.5);
+  turn(mixer.tone.frequency, mix(13_000, 7200, mellow), 1.5);
   turn(mixer.warmth.gain, mix(-3, -0.5, mellow), 2);
   turn(mixer.drumOut.gain, aboveClouds ? mix(1.15, 0.8, mellow) : 0.85, 1);
   turn(mixer.bassOut.gain, aboveClouds ? mix(1.3, 1, mellow) : 0.9, 0.5);

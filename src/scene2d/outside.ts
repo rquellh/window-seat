@@ -17,7 +17,9 @@ function drawHorizonHaze(stage: Stage, { s, palette }: Frame): void {
   const { ctx, layout } = stage;
   const { unit } = layout;
   if (s.phase === 'descent') {
-    if (s.k <= 0.5) return;
+    if (s.k <= 0.5) {
+      return;
+    }
     ctx.globalAlpha = smoothstep(0.5, 0.8, s.k) * 0.9;
   } else {
     ctx.globalAlpha = 0.9;
@@ -46,7 +48,9 @@ function drawSunGlow({ ctx, layout }: Stage, { s, palette, sunX, sunY }: Frame):
 
 /** How much of the airfield at Savannah is in sight. */
 function arrivalAt({ phase, k }: Frame['s']): number {
-  if (phase === 'rollout') return 1;
+  if (phase === 'rollout') {
+    return 1;
+  }
   return phase === 'final' ? smoothstep(0.74, 0.9, k) : 0;
 }
 
@@ -55,16 +59,24 @@ function drawBelow(stage: Stage, frame: Frame): void {
   const { s } = frame;
   const arriving = s.phase === 'final' || s.phase === 'rollout';
   const airfield = arrivalAt(s);
-  if (s.deckOpen > 0 && airfield < 1) drawLand(stage, frame);
-  if (s.phase === 'final' && s.k < 0.95) drawRiver(stage, frame);
-  if (arriving || s.phase === 'descent') drawHorizonHaze(stage, frame);
+  if (s.deckOpen > 0 && airfield < 1) {
+    drawLand(stage, frame);
+  }
+  if (s.phase === 'final' && s.k < 0.95) {
+    drawRiver(stage, frame);
+  }
+  if (arriving || s.phase === 'descent') {
+    drawHorizonHaze(stage, frame);
+  }
   if (airfield > 0) {
     drawAirfield(stage, frame, airfield);
     ctx.globalAlpha = airfield;
     drawTerminal(stage, frame);
     ctx.globalAlpha = 1;
   }
-  if (!arriving) drawSea(stage, frame);
+  if (!arriving) {
+    drawSea(stage, frame);
+  }
   drawSunGlow(stage, frame);
 }
 
@@ -74,8 +86,11 @@ export function drawOutside(stage: Stage, frame: Frame): void {
   ctx.translate(layout.cx, frame.horizonY);
   ctx.rotate(frame.tilt);
   drawSky(stage, frame);
-  if (frame.inRain) drawAirfield(stage, frame, 1);
-  else drawBelow(stage, frame);
+  if (frame.inRain) {
+    drawAirfield(stage, frame, 1);
+  } else {
+    drawBelow(stage, frame);
+  }
   ctx.restore();
   drawWing(stage, frame);
   drawCloud(stage, frame);

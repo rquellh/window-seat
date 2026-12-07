@@ -1,13 +1,14 @@
-/** Savannah's waterfront: buildings, spires, a gold dome, and cranes down the river. */
 import { ConeGeometry, IcosahedronGeometry, SphereGeometry } from 'three';
 import type { BufferGeometry } from 'three';
+/** Savannah's waterfront: buildings, spires, a gold dome, and cranes down the river. */
+import { must } from '../../must.ts';
 import { createRandom } from '../random.ts';
 import { GLOW, ModelBuilder, place } from './builder.ts';
 
 const WALLS = ['#4a4674', '#564f7c', '#403e6a', '#62567e'];
 const STEEL = '#4c4a78';
 
-const wall = (i: number): string => WALLS[i % WALLS.length]!;
+const wall = (i: number): string => must(WALLS[i % WALLS.length]);
 
 function addBuildings(model: ModelBuilder, random: () => number): void {
   for (let i = 0; i < 70; i++) {
@@ -59,7 +60,9 @@ function addTreesAlongBank(model: ModelBuilder, random: () => number): void {
 
 function addCrane(model: ModelBuilder, x: number): void {
   for (const z of [-10, 10]) {
-    for (const along of [-9, 9]) model.box([x + along, 0, -30 + z], [2, 62, 2], STEEL);
+    for (const along of [-9, 9]) {
+      model.box([x + along, 0, -30 + z], [2, 62, 2], STEEL);
+    }
   }
   model.box([x, 40, -30], [20, 2.4, 22], STEEL);
   model.box([x, 60, -62], [5, 3.4, 130], STEEL);
@@ -78,6 +81,8 @@ export function buildCity(): BufferGeometry {
   addSpire(model, -160, 0.85);
   addDome(model);
   addTreesAlongBank(model, random);
-  for (let i = 0; i < 5; i++) addCrane(model, -620 - i * 72);
+  for (let i = 0; i < 5; i++) {
+    addCrane(model, -620 - i * 72);
+  }
   return model.build();
 }

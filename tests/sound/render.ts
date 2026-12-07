@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
-import type { RenderOptions, renderInPage } from './in-page.ts';
+import type { RenderOptions } from './in-page.ts';
 
 type Options = Pick<RenderOptions, 'seconds' | 'levels'> & Partial<RenderOptions>;
 
 export interface Meter {
   broken: number;
-  errors: string[];
+  errors: Array<string>;
   /** In dBFS. */
   peak: number;
   /** Loudness between two moments, to a hundredth of a second and a tenth of a dB. */
@@ -19,20 +19,14 @@ export async function openBlank(page: Page, site: string): Promise<void> {
     route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   );
   await page.goto(blank);
+  await page.addScriptTag({ type: 'module', url: '/tests/sound/in-page.ts' });
+  await page.waitForFunction(() => typeof window.renderFlight === 'function');
 }
 
 /** Renders the preview flight's sound. The levels are the volumes, .8 being normal. */
 export async function render(page: Page, options: Options): Promise<Meter> {
-  const { power, peak, ...rest } = await page.evaluate(
-    async ({ file, settings }) => {
-      const inPage = (await import(file)) as { renderInPage: typeof renderInPage };
-      return inPage.renderInPage(settings);
-    },
-    {
-      file: '/tests/sound/in-page.ts',
-      settings: { recordings: true, captain: false, ...options },
-    },
-  );
+  const settings = { recordings: true, captain: false, ...options };
+  const { power, peak, ...rest } = await page.evaluate((s) => window.renderFlight(s), settings);
   return {
     ...rest,
     peak: 20 * Math.log10(peak),

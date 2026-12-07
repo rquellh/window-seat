@@ -1,5 +1,6 @@
-/** The cabin, painted once for each size of the page. */
 import { mix } from '../math.ts';
+/** The cabin, painted once for each size of the page. */
+import { must } from '../must.ts';
 import type { Context, Sprite } from './canvas.ts';
 import {
   FULL_TURN,
@@ -93,7 +94,9 @@ function paintWall(ctx: Context, { w, h, cx }: Layout): void {
 
 function paintSeams(ctx: Context, { w, h, cx, pitch, phone, clearH }: Layout): void {
   for (let x = cx + pitch / 2 - pitch * 4; x < w + 10; x += pitch) {
-    if (x < 0 || phone) continue;
+    if (x < 0 || phone) {
+      continue;
+    }
     ctx.fillStyle = linear(
       ctx,
       [x - 16, 0, x + 16, 0],
@@ -190,12 +193,16 @@ function makeWall(layout: Layout, grain: HTMLCanvasElement): Sprite {
   ctx.scale(dpr, dpr);
   paintWall(ctx, layout);
   paintSeams(ctx, layout);
-  for (const x of windows) paintFrame(ctx, layout, x);
-  for (const x of windows) cutWindow(ctx, layout, x, 0);
+  for (const x of windows) {
+    paintFrame(ctx, layout, x);
+  }
+  for (const x of windows) {
+    cutWindow(ctx, layout, x, 0);
+  }
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   ctx.globalAlpha = 0.055;
-  ctx.fillStyle = ctx.createPattern(grain, 'repeat')!;
+  ctx.fillStyle = must(ctx.createPattern(grain, 'repeat'));
   ctx.scale(1 / dpr, 1 / dpr);
   ctx.fillRect(0, 0, w * dpr, h * dpr);
   ctx.restore();
@@ -213,15 +220,18 @@ function makeDark(layout: Layout): Sprite {
   const dark = makeHalfSprite(layout);
   dark.ctx.fillStyle = '#0b0a12';
   dark.ctx.fillRect(0, 0, layout.w, layout.h);
-  for (const x of layout.windows) cutWindow(dark.ctx, layout, x, 0);
+  for (const x of layout.windows) {
+    cutWindow(dark.ctx, layout, x, 0);
+  }
   return dark;
 }
+
+const white = (alpha: number): string => `rgba(255,255,255,${alpha})`;
 
 /** The sun is low and to the right, so it lies on the left of the frame, and on the sill. */
 function paintFrameLight(ctx: Context, layout: Layout, x: number): void {
   const { unit, cy, halfW } = layout;
   const half = unit / 2;
-  const white = (alpha: number): string => `rgba(255,255,255,${alpha})`;
   cutWindow(ctx, layout, x, unit * 0.08);
   for (let i = 0; i < 16; i++) {
     const k = i / 15;
@@ -280,7 +290,9 @@ function makeLight(layout: Layout): Sprite {
     ctx.fillRect(-unit * 1.3, -unit * 1.2, unit * 2.6, unit * 2.4);
     ctx.restore();
   }
-  for (const x of windows) paintFrameLight(ctx, layout, x);
+  for (const x of windows) {
+    paintFrameLight(ctx, layout, x);
+  }
   return light;
 }
 
@@ -484,7 +496,9 @@ function paintWriting(ctx: Context, { x, y, w, h, middle }: Notebook): void {
     ctx.moveTo(left + 10, lineY);
     ctx.quadraticCurveTo(mix(left, middle, 0.6), lineY - 5, middle - 8, lineY);
     ctx.stroke();
-    if (i >= 4) continue;
+    if (i >= 4) {
+      continue;
+    }
     ctx.beginPath();
     ctx.moveTo(middle + 8, lineY);
     ctx.quadraticCurveTo(mix(middle, right, 0.4), lineY - 5, right - 30 - i * 9, lineY - 1);
@@ -529,7 +543,9 @@ function makeProps(layout: Layout): Sprite {
   const { w, h, dpr, seatX } = layout;
   const props = makeSprite(w * dpr, h * dpr);
   props.ctx.scale(dpr, dpr);
-  if (seatX) paintSeat(props.ctx, layout);
+  if (seatX) {
+    paintSeat(props.ctx, layout);
+  }
   paintTray(props.ctx, layout);
   paintNotebook(props.ctx, layout);
   return props;

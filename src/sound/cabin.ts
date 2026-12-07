@@ -83,7 +83,7 @@ function createNoise(studio: Studio, wall: AudioNode) {
 function createEngines(studio: Studio, wall: AudioNode) {
   const hum = studio.gain(0, wall);
   const whine = studio.gain(0, studio.filter('lowpass', 3500, 0.5, wall));
-  const tones: EngineTone[] = [];
+  const tones: Array<EngineTone> = [];
   function addTone(
     type: OscillatorType,
     ratio: number,
@@ -123,8 +123,8 @@ export class Cabin {
   constructor(studio: Studio, to: AudioNode) {
     this.gate = studio.gain(1, to);
     this.hush = studio.gain(1, this.gate);
-    this.wall2 = studio.filter('lowpass', 14000, 0.5, this.hush);
-    this.wall = studio.filter('lowpass', 14000, 0.5, this.wall2);
+    this.wall2 = studio.filter('lowpass', 14_000, 0.5, this.hush);
+    this.wall = studio.filter('lowpass', 14_000, 0.5, this.wall2);
     this.inside = studio.gain(1, to);
     const reverb = studio.reverb(studio.samples.cabin);
     reverb.connect(studio.gain(0.8, this.inside));
@@ -135,12 +135,16 @@ export class Cabin {
 
   /** Forgets planned changes to the levels from `t` on. */
   cancel(t: number): void {
-    for (const { gain } of this.levels()) gain.cancelScheduledValues(t);
+    for (const { gain } of this.levels()) {
+      gain.cancelScheduledValues(t);
+    }
   }
 
   fadeOut(t: number): void {
     this.cancel(t);
-    for (const { gain } of this.levels()) gain.setTargetAtTime(0, t + 1, 2);
+    for (const { gain } of this.levels()) {
+      gain.setTargetAtTime(0, t + 1, 2);
+    }
   }
 
   /** Sets the sound for this moment of the flight. Above the clouds, the airplane is mostly a memory of itself. */
@@ -150,7 +154,9 @@ export class Cabin {
     const aboveClouds = reached(state, 'climb');
     const inCloud = phase === 'cloud';
     let distance = 1;
-    if (aboveClouds) distance = phase === 'climb' ? 0.28 : 0.34;
+    if (aboveClouds) {
+      distance = phase === 'climb' ? 0.28 : 0.34;
+    }
 
     turn(roarTone.frequency, 150 + 1450 * engine ** 1.7 * mix(1, distance, 0.6));
     turn(levels.roar.gain, (0.05 + (inCloud ? 0.6 : 1.5) * engine ** 2) * distance);
@@ -169,12 +175,14 @@ export class Cabin {
     const shade = smoothstep(0, 1, state.shade);
     const { hum, whine, tones } = this.engines;
     const pitch = 146.83 * 2 ** ((engine - 0.42) * 1.5);
-    for (const { oscillator, ratio } of tones) turn(oscillator.frequency, pitch * ratio, 0.4);
+    for (const { oscillator, ratio } of tones) {
+      turn(oscillator.frequency, pitch * ratio, 0.4);
+    }
     turn(hum.gain, (aboveClouds ? 0.02 : 0.016 + 0.03 * engine) * (1 + 0.6 * shade), 0.5);
     const whineLevel = aboveClouds ? 0.0012 + 0.002 * engine ** 2.2 : 0.0006 + 0.02 * engine ** 2.2;
     turn(whine.gain, whineLevel, 0.4);
-    turn(this.wall.frequency, mix(14000, 240, shade ** 0.4), 0.18);
-    turn(this.wall2.frequency, mix(14000, 420, shade ** 0.4), 0.18);
+    turn(this.wall.frequency, mix(14_000, 240, shade ** 0.4), 0.18);
+    turn(this.wall2.frequency, mix(14_000, 420, shade ** 0.4), 0.18);
   }
 
   /** The wheels on the runway, and turbulence. */
@@ -188,7 +196,7 @@ export class Cabin {
     turn(this.noise.levels.rumble.gain, level, onGround ? 0.15 : 0.07);
   }
 
-  private levels(): GainNode[] {
+  private levels(): Array<GainNode> {
     return [...Object.values(this.noise.levels), this.engines.hum, this.engines.whine];
   }
 }

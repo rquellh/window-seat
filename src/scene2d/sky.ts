@@ -1,5 +1,6 @@
-/** The sky, above the horizon. */
 import { mix, mod, smoothstep } from '../math.ts';
+/** The sky, above the horizon. */
+import { must } from '../must.ts';
 import { fillDisc, radial } from './canvas.ts';
 import { RAIN, blend, css } from './color.ts';
 import type { Frame, Stage } from './frame.ts';
@@ -12,7 +13,7 @@ function drawRainClouds({ ctx, layout, art }: Stage, time: number): void {
     const w = unit * (1.2 + i * 0.2);
     const along = i * unit * 0.47 + time * 4 * (1 + i * 0.3);
     const x = viewLeft + mod(along, viewRight - viewLeft + w) - w;
-    const wisp = art.wisps.gray[i % 3]!;
+    const wisp = must(art.wisps.gray[i % 3]);
     ctx.drawImage(wisp, x, -unit * (0.62 - i * 0.1), w, unit * (0.34 - i * 0.03));
   }
   ctx.globalAlpha = 1;
@@ -21,7 +22,9 @@ function drawRainClouds({ ctx, layout, art }: Stage, time: number): void {
 function drawStars({ ctx, layout, scatter }: Stage, { s, time }: Frame): void {
   const { unit } = layout;
   const night = smoothstep(0.62, 1, s.sun);
-  if (night <= 0) return;
+  if (night <= 0) {
+    return;
+  }
   ctx.fillStyle = '#fff3e6';
   for (const { x, y, size, phase } of scatter.stars) {
     const twinkle = 0.65 + 0.3 * Math.sin(time * 1.7 + phase);

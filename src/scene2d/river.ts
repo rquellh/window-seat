@@ -113,7 +113,9 @@ export function drawRiver(stage: Stage, frame: Frame): void {
   const { s, palette, motion } = frame;
   const river = placeRiver(stage, s.k);
   const { alpha, farBank, nearBank, bridge } = river;
-  if (alpha <= 0) return;
+  if (alpha <= 0) {
+    return;
+  }
   ctx.globalAlpha = alpha;
   drawWater(stage, river, frame);
 

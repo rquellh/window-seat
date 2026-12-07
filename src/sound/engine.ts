@@ -35,8 +35,12 @@ const NEVER = -9;
 const DROP_PATIENCE = 0.3;
 
 function bandModeFor(state: FlightState): BandMode {
-  if (state.phase === 'rollout') return 'coda';
-  if (reached(state, 'climb')) return 'full';
+  if (state.phase === 'rollout') {
+    return 'coda';
+  }
+  if (reached(state, 'climb')) {
+    return 'full';
+  }
   return state.phase === 'cloud' ? 'cloud' : 'cabin';
 }
 
@@ -119,7 +123,9 @@ class Engine {
     const { now } = this.studio;
     const limit = now + secondsAhead;
     this.instruments.tidy(now);
-    if (this.done) return;
+    if (this.done) {
+      return;
+    }
     this.radio.pump(this.state, now > this.dropAt + 1);
     const silent = this.radio.covers(this.state);
     this.band.pump(limit, this.state, this.captain.talkEnd, silent);
@@ -127,12 +133,18 @@ class Engine {
   }
 
   update(given: SoundState): void {
-    if (this.done) return;
+    if (this.done) {
+      return;
+    }
     const { now } = this.studio;
     const state: SceneState = { shade: 0, ...given };
     // the event comes first, so an update may be a little behind it
-    if (state.phase === 'final' && now < this.touchdownAt + 2) state.phase = 'rollout';
-    if (state.phase === 'cloud' && now < this.dropAt + 2) state.phase = 'climb';
+    if (state.phase === 'final' && now < this.touchdownAt + 2) {
+      state.phase = 'rollout';
+    }
+    if (state.phase === 'cloud' && now < this.dropAt + 2) {
+      state.phase = 'climb';
+    }
     this.state = state;
 
     const mode = bandModeFor(state);
@@ -140,8 +152,9 @@ class Engine {
     if (dropIsDue) {
       // the event should be right behind; if it never comes, drop anyway
       this.dropDue ??= now;
-      if (now > this.dropDue + DROP_PATIENCE) this.drop();
-      else {
+      if (now > this.dropDue + DROP_PATIENCE) {
+        this.drop();
+      } else {
         state.phase = 'cloud';
         state.k = 1;
       }
@@ -154,7 +167,9 @@ class Engine {
   }
 
   event(name: EventName): void {
-    if (this.done) return;
+    if (this.done) {
+      return;
+    }
     const t = this.studio.now + 0.02;
     switch (name) {
       case 'welcome':
@@ -195,7 +210,9 @@ class Engine {
 
   /** The last chord, then silence. */
   finale(): void {
-    if (this.done) return;
+    if (this.done) {
+      return;
+    }
     this.done = true;
     const { instruments, mixer } = this;
     let t = this.studio.now + 0.12;
@@ -266,7 +283,9 @@ class Engine {
     this.cabin.mixFor(state, turn);
 
     const airborne = state.alt > 0;
-    if (airborne && !this.wasAirborne && state.phase === 'roll') this.foley.bump(now + 0.01, 1.2);
+    if (airborne && !this.wasAirborne && state.phase === 'roll') {
+      this.foley.bump(now + 0.01, 1.2);
+    }
     this.wasAirborne = airborne;
 
     if (state.phase === 'cloud' && now > this.dropAt + 3 && !recorded) {
@@ -299,8 +318,12 @@ class Engine {
     instruments.damp(hit - 0.05);
 
     const song = this.radio.tracks.get(1);
-    if (song) this.radio.play(1, song, hit - 0.02, BEAT - 0.02, 0.001);
-    if (song === false) this.sunlight(hit);
+    if (song) {
+      this.radio.play(1, song, hit - 0.02, BEAT - 0.02, 0.001);
+    }
+    if (song === false) {
+      this.sunlight(hit);
+    }
     this.bloom(hit);
   }
 
@@ -318,7 +341,9 @@ class Engine {
   /** A rush of air. */
   private bloom(t: number): void {
     const { studio, mixer } = this;
-    if (!studio.hasRoom('ornament')) return;
+    if (!studio.hasRoom('ornament')) {
+      return;
+    }
     for (const pan of [-0.8, 0.8]) {
       const air = { type: 'highpass', q: 0.4, pan } as const;
       const hall = { ...air, length: 2.6, peak: 0.05, frequency: 5000, attack: 0.01 };

@@ -1,5 +1,6 @@
-/** The land far below, its water and the lights of its towns. */
 import { clamp, mod, smoothstep } from '../math.ts';
+/** The land far below, its water and the lights of its towns. */
+import { must } from '../must.ts';
 import { COUNTRY_PERIOD, MARSH_PERIOD } from './art.ts';
 import { radial } from './canvas.ts';
 import { blend, css } from './color.ts';
@@ -17,8 +18,12 @@ interface View {
 
 /** Which size of the map suits a row where a pixel covers this many of its own. */
 function sizeFor(texels: number): number {
-  if (texels > 5) return 3;
-  if (texels > 2.4) return 2;
+  if (texels > 5) {
+    return 3;
+  }
+  if (texels > 2.4) {
+    return 2;
+  }
   return texels > 1.25 ? 1 : 0;
 }
 
@@ -26,14 +31,14 @@ function sizeFor(texels: number): number {
 function drawMap({ ctx, layout }: Stage, map: LandMap, view: View, frame: Frame): void {
   const { unit, dpr, viewLeft, viewRight } = layout;
   const { period, height, alpha } = view;
-  const base = map[0]!.w / period;
+  const base = must(map[0]).w / period;
   ctx.globalAlpha = alpha;
   let y = unit * 0.01;
   while (y < frame.bottom) {
     const rowH = y < unit * 0.06 ? 0.9 : 0.65;
     /** Land to a pixel. */
     const scale = height / y;
-    const tile = map[sizeFor((scale * base) / dpr)]!;
+    const tile = must(map[sizeFor((scale * base) / dpr)]);
     const texels = tile.w / period;
     const near = (unit * height) / (y + rowH);
     const far = (unit * height) / y;
@@ -46,7 +51,9 @@ function drawMap({ ctx, layout }: Stage, map: LandMap, view: View, frame: Frame)
     for (let x = start; x < viewRight; x += w) {
       const left = magnified ? Math.max(x, viewLeft) : x;
       const right = magnified ? Math.min(x + w, viewRight) : x + w;
-      if (right <= left || x + w <= viewLeft) continue;
+      if (right <= left || x + w <= viewLeft) {
+        continue;
+      }
       const sourceX = magnified ? (left - x) * scale * texels : 0;
       const sourceW = magnified ? Math.max(0.5, (right - left) * scale * texels) : tile.w;
       const drawnW = magnified ? right - left : w + 0.3;
@@ -66,7 +73,9 @@ function drawTownLight(stage: Stage, light: TownLight, view: View, frame: Frame)
   for (let repeat = 0; repeat < 3; repeat++) {
     const z = mod(light.z, period) + repeat * period + 0.6 * height;
     const y = (unit * height) / z;
-    if (y > frame.bottom || y < unit * 0.02) continue;
+    if (y > frame.bottom || y < unit * 0.02) {
+      continue;
+    }
     const scale = y / height;
     const step = period * scale;
     const first = viewLeft + mod((light.x + frame.motion.land) * scale - viewLeft, step);
@@ -83,9 +92,11 @@ function drawTownLight(stage: Stage, light: TownLight, view: View, frame: Frame)
   }
 }
 
-function drawTowns(stage: Stage, lights: TownLight[], view: View, frame: Frame): void {
+function drawTowns(stage: Stage, lights: Array<TownLight>, view: View, frame: Frame): void {
   const { ctx } = stage;
-  if (view.alpha <= 0) return;
+  if (view.alpha <= 0) {
+    return;
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (const white of [false, true]) {
     ctx.fillStyle = white ? '#ffe9c9' : '#ffb35e';
@@ -144,7 +155,9 @@ function drawDusk(stage: Stage, { palette, bottom }: Frame): void {
 
 /** How much of the land is marsh rather than country. */
 function marshAt({ phase, k }: Frame['s']): number {
-  if (phase === 'final') return 1;
+  if (phase === 'final') {
+    return 1;
+  }
   return phase === 'descent' ? smoothstep(0.4, 0.6, k) : 0;
 }
 
@@ -153,11 +166,15 @@ export function drawLand(stage: Stage, frame: Frame): void {
   const { s } = frame;
   const marsh = marshAt(s);
   const landing = s.phase === 'final' ? smoothstep(0.2, 0.5, s.k) : 0;
-  const overCountry = { period: COUNTRY_PERIOD, height: clamp(s.alt / 27000, 0.3, 1) };
+  const overCountry = { period: COUNTRY_PERIOD, height: clamp(s.alt / 27_000, 0.3, 1) };
   const overMarsh = { period: MARSH_PERIOD, height: clamp(s.alt / 4500, 0.16, 1.7) };
   drawWater(stage, frame);
-  if (marsh < 1) drawMap(stage, art.country, { ...overCountry, alpha: 1 }, frame);
-  if (marsh > 0) drawMap(stage, art.marsh, { ...overMarsh, alpha: marsh }, frame);
+  if (marsh < 1) {
+    drawMap(stage, art.country, { ...overCountry, alpha: 1 }, frame);
+  }
+  if (marsh > 0) {
+    drawMap(stage, art.marsh, { ...overMarsh, alpha: marsh }, frame);
+  }
   drawDusk(stage, frame);
   const countryLights = s.lights * (1 - marsh);
   const marshLights = s.lights * marsh * (1 - landing);

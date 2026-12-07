@@ -40,21 +40,33 @@ function skinPoint(wing: Wing, t: number, back: number): Point {
 }
 
 function flapsAt({ phase, k }: SceneState): number {
-  if (phase === 'final') return smoothstep(0, 0.12, k);
-  if (phase === 'rollout') return 1;
-  if (phase === 'boarding' || phase === 'taxi' || phase === 'roll') return 0.45;
+  if (phase === 'final') {
+    return smoothstep(0, 0.12, k);
+  }
+  if (phase === 'rollout') {
+    return 1;
+  }
+  if (phase === 'boarding' || phase === 'taxi' || phase === 'roll') {
+    return 0.45;
+  }
   return phase === 'cloud' ? 0.45 * (1 - smoothstep(0, 0.3, k)) : 0;
 }
 
 /** How far the tip droops, on the ground. */
 function droopAt({ phase, k }: SceneState): number {
-  if (phase === 'boarding' || phase === 'taxi') return 0.016;
-  if (phase === 'roll') return 0.016 * (1 - smoothstep(0.7, 1, k));
+  if (phase === 'boarding' || phase === 'taxi') {
+    return 0.016;
+  }
+  if (phase === 'roll') {
+    return 0.016 * (1 - smoothstep(0.7, 1, k));
+  }
   return phase === 'rollout' ? 0.016 * smoothstep(0, 0.15, k) : 0;
 }
 
 function flexAt({ time, turb, reduced }: Frame): number {
-  if (reduced) return 0;
+  if (reduced) {
+    return 0;
+  }
   const shake =
     Math.sin(time * 5.1) * 0.5 + Math.sin(time * 8.3) * 0.3 + Math.sin(time * 13.7) * 0.2;
   return shake * turb * 0.01 + Math.sin(time * 0.8) * 0.0015;
@@ -131,7 +143,9 @@ function drawFlap(wing: Wing, from: number, to: number, down: number): void {
 /** Starts a path along an edge, from the tip. */
 function traceEdge(wing: Wing, edge: typeof leading): void {
   wing.ctx.beginPath();
-  for (let i = 0; i <= 10; i++) wing.ctx.lineTo(...edge(wing, i / 10));
+  for (let i = 0; i <= 10; i++) {
+    wing.ctx.lineTo(...edge(wing, i / 10));
+  }
 }
 
 function drawSeams(wing: Wing): void {
@@ -140,7 +154,9 @@ function drawSeams(wing: Wing): void {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
-    for (let i = 0; i <= 8; i++) ctx.lineTo(...skinPoint(wing, mix(from, 1, i / 8), back));
+    for (let i = 0; i <= 8; i++) {
+      ctx.lineTo(...skinPoint(wing, mix(from, 1, i / 8), back));
+    }
     ctx.stroke();
   };
   const across = (t: number, from: number, to: number): void => {
@@ -165,7 +181,9 @@ function drawSkin(wing: Wing, { palette, inRain }: Frame): void {
   const { ctx, tipY, lit, warm, skin, root } = wing;
   traceEdge(wing, leading);
   ctx.lineTo(-0.46, 0.62);
-  for (let i = 10; i >= 0; i--) ctx.lineTo(...trailing(wing, i / 10));
+  for (let i = 10; i >= 0; i--) {
+    ctx.lineTo(...trailing(wing, i / 10));
+  }
   ctx.closePath();
   ctx.fillStyle = linear(
     ctx,
@@ -302,14 +320,18 @@ export function drawWing({ ctx, layout, art }: Stage, frame: Frame): void {
   ctx.save();
   ctx.translate(layout.cx, layout.cy);
   ctx.scale(layout.unit, layout.unit);
-  for (const t of [0.17, 0.36, 0.58]) drawPod(wing, t);
+  for (const t of [0.17, 0.36, 0.58]) {
+    drawPod(wing, t);
+  }
   if (flaps > 0.01) {
     drawFlap(wing, 0.21, 0.5, flaps);
     drawFlap(wing, 0.53, 0.99, flaps);
   }
   drawSkin(wing, frame);
   if (spoilers > 0.01) {
-    for (const t of [0.34, 0.44, 0.54, 0.66]) drawSpoiler(wing, t, spoilers);
+    for (const t of [0.34, 0.44, 0.54, 0.66]) {
+      drawSpoiler(wing, t, spoilers);
+    }
   }
   drawEdges(wing, frame);
   drawWinglet(wing, frame);

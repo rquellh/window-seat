@@ -11,9 +11,9 @@ const SIDES = 48;
 
 /** Tubes the shape of the window, one inside another. Z runs from 0 at the window to 1 at the far end. */
 function shaftGeometry(): BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+  const positions: Array<number> = [];
+  const uvs: Array<number> = [];
+  const indices: Array<number> = [];
   for (let layer = 0; layer < LAYERS; layer++) {
     const scale = 0.97 - layer * 0.11;
     for (const end of [0, 1]) {

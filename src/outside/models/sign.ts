@@ -1,5 +1,6 @@
-/** The lit SAVANNAH sign on the terminal. */
 import { CanvasTexture, DoubleSide, Mesh, PlaneGeometry } from 'three';
+/** The lit SAVANNAH sign on the terminal. */
+import { must } from '../../must.ts';
 import { createMaterial } from '../material.ts';
 import { SIGN_FRAGMENT, SIGN_VERTEX } from '../shaders/sign.ts';
 import type { Uniforms } from '../uniforms.ts';
@@ -8,13 +9,14 @@ function drawSign(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 128;
-  const context = canvas.getContext('2d')!;
+  const context = must(canvas.getContext('2d'));
   context.fillStyle = '#fff';
   context.font = '600 100px Georgia, serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  for (const [i, letter] of 'SAVANNAH'.split('').entries())
+  for (const [i, letter] of 'SAVANNAH'.split('').entries()) {
     context.fillText(letter, 120 + i * 112, 68);
+  }
   const texture = new CanvasTexture(canvas);
   texture.anisotropy = 8;
   return texture;

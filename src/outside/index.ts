@@ -44,22 +44,32 @@ function createBackdrop(uniforms: Uniforms, corners: BufferAttribute): Mesh {
 }
 
 /** Draws with some objects hidden. */
-function withHidden(objects: Object3D[], draw: () => void): void {
+function withHidden(objects: Array<Object3D>, draw: () => void): void {
   const shown = objects.filter((object) => object.visible);
-  for (const object of shown) object.visible = false;
+  for (const object of shown) {
+    object.visible = false;
+  }
   draw();
-  for (const object of shown) object.visible = true;
+  for (const object of shown) {
+    object.visible = true;
+  }
 }
 
 /** Draws with everything in the scene showing. */
 function withAllShown(scene: ThreeScene, draw: () => void): void {
-  const hidden: Object3D[] = [];
+  const hidden: Array<Object3D> = [];
   scene.traverse((object) => {
-    if (!object.visible) hidden.push(object);
+    if (!object.visible) {
+      hidden.push(object);
+    }
   });
-  for (const object of hidden) object.visible = true;
+  for (const object of hidden) {
+    object.visible = true;
+  }
   draw();
-  for (const object of hidden) object.visible = false;
+  for (const object of hidden) {
+    object.visible = false;
+  }
 }
 
 export function createOutside(renderer: WebGLRenderer, view: View): Outside {
@@ -125,7 +135,9 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   function updateMove({ flown, aloft }: Moment): void {
     const height = uniforms.uHeight.value;
     const ahead = flown - last.flown;
-    if (Math.abs(ahead) > 60) painter.startAfresh(2);
+    if (Math.abs(ahead) > 60) {
+      painter.startAfresh(2);
+    }
     uniforms.uMove.value.set(ahead, aloft ? 0 : height - last.height, 0);
     last = { flown, height };
   }
@@ -134,9 +146,11 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   function drawReflection(m: Moment): void {
     const { reflection } = painter;
     renderer.setRenderTarget(reflection);
-    renderer.setClearColor(0x000000, 0);
+    renderer.setClearColor(0x00_00_00, 0);
     renderer.clear();
-    if (!ground.reflects(m)) return;
+    if (!ground.reflects(m)) {
+      return;
+    }
     withHidden([...ground.unreflected, wing.group, backdrop], () => {
       ground.group.scale.y = -1;
       uniforms.uMirror.value = 1;
@@ -158,7 +172,9 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   }
 
   function prerender(s: SceneState, info: FrameInfo): void {
-    if (quality.tick()) painter.resize(page, quality);
+    if (quality.tick()) {
+      painter.resize(page, quality);
+    }
     framing ??= reframe();
     const target = renderer.getRenderTarget();
     const clearAlpha = renderer.getClearAlpha();
@@ -166,12 +182,16 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
 
     const m = momentOf(s, info);
     update(m, framing);
-    if (!painted) warm();
+    if (!painted) {
+      warm();
+    }
     const frame = painter.startFrame();
     updateMove(m);
     drawReflection(m);
     painter.paint(m.aloft, framing.windows);
-    if (frame % 3 === 0 || frame < 4) drawWingless();
+    if (frame % 3 === 0 || frame < 4) {
+      drawWingless();
+    }
     painted = true;
 
     renderer.getDrawingBufferSize(uniforms.uResolution.value);

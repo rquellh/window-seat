@@ -1,4 +1,5 @@
 /** Draws less when frames come too slowly. */
+import { must } from '../must.ts';
 interface Settings {
   /** Resolution of each frame, then of the smooth picture they build up; 1 is one CSS pixel. */
   frameScale: number;
@@ -7,7 +8,7 @@ interface Settings {
   steps: number;
 }
 
-const LEVELS: Settings[] = [
+const LEVELS: Array<Settings> = [
   { frameScale: 1, pictureScale: 1.6, steps: 72 },
   { frameScale: 0.78, pictureScale: 1.4, steps: 60 },
   { frameScale: 0.6, pictureScale: 1, steps: 46 },
@@ -26,7 +27,7 @@ export class Quality {
   #last = 0;
 
   get settings(): Settings {
-    return LEVELS[this.#level]!;
+    return must(LEVELS[this.#level]);
   }
 
   /** Call every frame. True if the settings have just changed. */
@@ -36,7 +37,9 @@ export class Quality {
     this.#last = now;
     const warmedUp = this.#frames++ > 90;
     const paused = gap <= 1 || gap >= 120; // or the tab was hidden
-    if (!warmedUp || paused) return false;
+    if (!warmedUp || paused) {
+      return false;
+    }
 
     this.#average += (gap - this.#average) * 0.05;
     if (this.#average <= TOO_SLOW) {
@@ -44,7 +47,9 @@ export class Quality {
       return false;
     }
     this.#slowFrames++;
-    if (this.#slowFrames <= 70 || this.#level === LEVELS.length - 1) return false;
+    if (this.#slowFrames <= 70 || this.#level === LEVELS.length - 1) {
+      return false;
+    }
     this.#level++;
     this.#slowFrames = 0;
     this.#average = TARGET;

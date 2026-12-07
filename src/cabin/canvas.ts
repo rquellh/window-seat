@@ -7,8 +7,8 @@ export type Random = () => number;
 export function createRandom(seed: number): Random {
   let state = seed;
   return () => {
-    state = (state * 16807 + 11) % 2147483647;
-    return state / 2147483647;
+    state = (state * 16_807 + 11) % 2_147_483_647;
+    return state / 2_147_483_647;
   };
 }
 
@@ -18,7 +18,9 @@ export function createCanvas(width: number, height: number): CanvasRenderingCont
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('This browser cannot paint on a canvas.');
+  if (!context) {
+    throw new Error('This browser cannot paint on a canvas.');
+  }
   return context;
 }
 
@@ -46,8 +48,10 @@ export function colorTexture(g: CanvasRenderingContext2D): CanvasTexture {
 /** Fills in a gradient's colors, each with its place from 0 to 1. */
 export function withStops(
   gradient: CanvasGradient,
-  stops: readonly (readonly [place: number, color: string])[],
+  stops: ReadonlyArray<readonly [place: number, color: string]>,
 ): CanvasGradient {
-  for (const [place, color] of stops) gradient.addColorStop(place, color);
+  for (const [place, color] of stops) {
+    gradient.addColorStop(place, color);
+  }
   return gradient;
 }

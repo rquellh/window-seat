@@ -31,10 +31,18 @@ export class Foley {
   pump(state: SceneState, limit: number): void {
     const { now } = this.studio;
     const until = Math.min(limit, now + 0.3);
-    if (this.nextBump < now) this.nextBump = now + 0.02;
-    while (this.nextBump < until) this.nextBump += this.roll(state, this.nextBump);
-    if (this.nextIce < now) this.nextIce = now + 0.02;
-    while (this.nextIce < until) this.nextIce += this.rattle(state, this.nextIce);
+    if (this.nextBump < now) {
+      this.nextBump = now + 0.02;
+    }
+    while (this.nextBump < until) {
+      this.nextBump += this.roll(state, this.nextBump);
+    }
+    if (this.nextIce < now) {
+      this.nextIce = now + 0.02;
+    }
+    while (this.nextIce < until) {
+      this.nextIce += this.rattle(state, this.nextIce);
+    }
   }
 
   /** The seat belt chime. */
@@ -46,7 +54,9 @@ export class Foley {
   bump(t: number, velocity: number): void {
     const { studio } = this;
     const { wall } = this.cabin;
-    if (!studio.hasRoom('ornament')) return;
+    if (!studio.hasRoom('ornament')) {
+      return;
+    }
     const tone = studio.tone('sine', studio.random.between(62, 80), t);
     tone.frequency.exponentialRampToValueAtTime(38, t + 0.1);
     const level = studio.gain(0, wall);
@@ -135,7 +145,9 @@ export class Foley {
     if ((!reached(state, 'cloud') || rollout) && state.alt <= 0 && speed > 0.004) {
       const velocity = clamp(0.12 + 1.6 * speed, 0, 0.75) * random.between(0.6, 1);
       this.bump(t, velocity * (rollout ? 0.8 : 1));
-      if (random.chance(0.6)) this.bump(t + 0.07, 0.1 + speed);
+      if (random.chance(0.6)) {
+        this.bump(t + 0.07, 0.1 + speed);
+      }
       return clamp(0.95 - 2.1 * speed, 0.13, 1) * random.between(0.8, 1.25);
     }
     if (rough > 0.12) {
@@ -149,9 +161,13 @@ export class Foley {
   private rattle(state: SceneState, t: number): number {
     const { random } = this.studio;
     const shake = reached(state, 'cruise') ? state.turb : 0;
-    if (shake <= 0.14) return 0.25;
+    if (shake <= 0.14) {
+      return 0.25;
+    }
     this.ice(t);
-    if (random.chance(0.55)) this.ice(t + random.between(0.05, 0.12));
+    if (random.chance(0.55)) {
+      this.ice(t + random.between(0.05, 0.12));
+    }
     return random.between(0.18, 1.1) / (0.4 + shake);
   }
 
@@ -182,8 +198,10 @@ export class Foley {
       { ratio: 2.72, peak: 0.018, decay: 0.02 },
     ];
     for (const { ratio, peak, decay } of partials) {
-      if (!studio.hasRoom('ornament')) break;
-      const tone = studio.tone('sine', Math.min(frequency * ratio, 11000), t);
+      if (!studio.hasRoom('ornament')) {
+        break;
+      }
+      const tone = studio.tone('sine', Math.min(frequency * ratio, 11_000), t);
       const level = studio.gain(0, panner);
       tone.connect(level);
       strike(level.gain, t, 0.001, peak * velocity, decay);

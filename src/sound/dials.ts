@@ -10,11 +10,16 @@ export class Dials {
     return (param, value, seconds = 0.25) => {
       const last = this.last.get(param);
       const small = Math.abs(value) * 0.004 + 1e-6;
-      if (!jump && last !== undefined && Math.abs(last - value) <= small) return;
+      if (!jump && last !== undefined && Math.abs(last - value) <= small) {
+        return;
+      }
       this.last.set(param, value);
       param.cancelScheduledValues(t);
-      if (jump) param.setValueAtTime(value, t);
-      else param.setTargetAtTime(value, t, seconds);
+      if (jump) {
+        param.setValueAtTime(value, t);
+      } else {
+        param.setTargetAtTime(value, t, seconds);
+      }
     };
   }
 }

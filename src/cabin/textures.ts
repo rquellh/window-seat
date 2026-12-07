@@ -10,7 +10,9 @@ export function paintSpeckle(random: Random): CanvasTexture {
   const { data } = image;
   for (let i = 0; i < data.length; i += 4) {
     let grey = 128 + (random() - 0.5) * 34;
-    if (random() < 0.02) grey += (random() - 0.5) * 90;
+    if (random() < 0.02) {
+      grey += (random() - 0.5) * 90;
+    }
     data[i] = grey;
     data[i + 1] = grey;
     data[i + 2] = grey;
@@ -74,7 +76,9 @@ export function paintBrushwork(random: Random): CanvasTexture {
     const dy = Math.sin(angle) * length;
     // Painted on every side too, so that strokes over an edge carry on where the pattern repeats.
     for (const left of [-size, 0, size]) {
-      for (const top of [-size, 0, size]) stroke(x + left, y + top, dx, dy, width);
+      for (const top of [-size, 0, size]) {
+        stroke(x + left, y + top, dx, dy, width);
+      }
     }
   }
   return tilingTexture(g);
@@ -223,7 +227,9 @@ export function paintPages(random: Random): CanvasTexture {
   scrawl(g, { x: 60, y: 84, width: 220, height: 20 }, random);
   g.lineWidth = 3.2;
   for (let i = 1; i < 11; i++) {
-    if (i === 6) continue;
+    if (i === 6) {
+      continue;
+    }
     const width = (i % 4 === 1 ? 200 : 340) + random() * 60;
     scrawl(g, { x: 60, y: 92 + i * 46, width, height: 15 }, random);
   }

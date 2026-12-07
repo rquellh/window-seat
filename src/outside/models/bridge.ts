@@ -11,7 +11,9 @@ const DECK_HEIGHT = 50;
 
 function deckAt(x: number): number {
   const out = Math.abs(x);
-  if (out < 360) return DECK_HEIGHT - out * out * 5.2e-5;
+  if (out < 360) {
+    return DECK_HEIGHT - out * out * 5.2e-5;
+  }
   return Math.max(3, DECK_HEIGHT - 6.74 - (out - 360) * 0.082);
 }
 
@@ -23,7 +25,9 @@ function addDeck(model: ModelBuilder): void {
     model.beam([x, deckAt(x), -5], [next, deckAt(next), -5], 1.1, '#efe2e4', near);
     model.beam([x, deckAt(x), 5], [next, deckAt(next), 5], 1.1, '#d8c6d2', { segments: 4 });
     model.box([x + 10, deckAt(x + 10) - 0.9, 0], [20.5, 1.4, 11], '#8f85a4');
-    if (Math.abs(x) > 190 && i % 2 === 0) model.box([x, 0, 0], [2.6, deckAt(x) - 1, 8], '#a597b2');
+    if (Math.abs(x) > 190 && i % 2 === 0) {
+      model.box([x, 0, 0], [2.6, deckAt(x) - 1, 8], '#a597b2');
+    }
   }
 }
 

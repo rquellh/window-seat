@@ -92,8 +92,11 @@ export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
   }
 
   function event(name: EventName): void {
-    if (name === 'touchdown') tray.jolt(1);
-    else if (name === 'gear') tray.jolt(0.25);
+    if (name === 'touchdown') {
+      tray.jolt(1);
+    } else if (name === 'gear') {
+      tray.jolt(0.25);
+    }
   }
 
   function seek(): void {

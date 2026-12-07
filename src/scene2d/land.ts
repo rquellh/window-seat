@@ -1,5 +1,6 @@
-/** The land from above. Water is left out, so that the sky reflected beneath shows through. */
 import { mix, smoothstep } from '../math.ts';
+/** The land from above. Water is left out, so that the sky reflected beneath shows through. */
+import { must } from '../must.ts';
 import type { Context } from './canvas.ts';
 import { FULL_TURN, fillDisc, makeSprite } from './canvas.ts';
 import { toRgb } from './color.ts';
@@ -14,7 +15,7 @@ export interface LandTile {
 }
 
 /** The map at full size, then each half the last. */
-export type LandMap = LandTile[];
+export type LandMap = Array<LandTile>;
 
 const SIZE = 2048;
 
@@ -80,13 +81,13 @@ interface Source extends CreekPoint {
 const CREEK_STEP = 4;
 
 /** Adds a winding creek and its branches to `creeks`. */
-function addCreek(creeks: CreekPoint[][], random: Random, source: Source): void {
+function addCreek(creeks: Array<Array<CreekPoint>>, random: Random, source: Source): void {
   const { angle, length, width, depth, swing = 1.15 } = source;
   let { x, y } = source;
   const bend = (0.42 + random() * 0.2) / Math.max(6, width * 1.15 + 5);
   const phase = random() * 9;
   const amount = swing + random() * 0.35;
-  const points: CreekPoint[] = [];
+  const points: Array<CreekPoint> = [];
   let nextBranch = 90 + random() * 170;
   for (let along = 0; along < length; along += CREEK_STEP) {
     const heading =
@@ -115,7 +116,7 @@ function addCreek(creeks: CreekPoint[][], random: Random, source: Source): void 
 function strokeCreeks(
   ctx: Context,
   color: string,
-  creeks: CreekPoint[][],
+  creeks: Array<Array<CreekPoint>>,
   widen: { by: number; times: number },
 ): void {
   ctx.strokeStyle = color;
@@ -124,9 +125,11 @@ function strokeCreeks(
     ctx.lineJoin = 'round';
     for (const points of creeks) {
       for (let i = 0; i + 4 < points.length; i += 4) {
-        ctx.lineWidth = Math.max(1, points[i]!.width * widen.times + widen.by);
+        ctx.lineWidth = Math.max(1, must(points[i]).width * widen.times + widen.by);
         ctx.beginPath();
-        for (const point of points.slice(i, i + 5)) ctx.lineTo(point.x, point.y);
+        for (const point of points.slice(i, i + 5)) {
+          ctx.lineTo(point.x, point.y);
+        }
         ctx.stroke();
       }
     }
@@ -144,7 +147,7 @@ const EXTRA_ROWS = 48;
 function makeLandMap(full: HTMLCanvasElement): LandMap {
   const sizes = [full];
   for (let i = 1; i < 4; i++) {
-    const larger = sizes[i - 1]!;
+    const larger = must(sizes[i - 1]);
     const { canvas, ctx } = makeSprite(larger.width / 2, larger.height / 2);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(larger, 0, 0, canvas.width, canvas.height);
@@ -169,7 +172,9 @@ function paintHammock(ctx: Context, random: Random): void {
     r: 2 + random() * 5.5,
   }));
   wrapped(ctx, () => {
-    for (const tree of trees) fillDisc(ctx, '#10161f', tree.x, tree.y + 3, tree.r);
+    for (const tree of trees) {
+      fillDisc(ctx, '#10161f', tree.x, tree.y + 3, tree.r);
+    }
     for (const tree of trees) {
       fillDisc(ctx, 'rgba(58,58,62,.5)', tree.x, tree.y - 1.5, tree.r * 0.55);
     }
@@ -180,7 +185,7 @@ function paintHammock(ctx: Context, random: Random): void {
 export function makeMarsh(): LandMap {
   const { canvas, ctx } = makeSprite(SIZE, SIZE);
   const random = createRandom(5);
-  const creeks: CreekPoint[][] = [];
+  const creeks: Array<Array<CreekPoint>> = [];
   paintMottle(ctx, { dark: '#1d2430', pale: '#4a4340', scale: 5, from: 0.3, to: 0.72 });
   for (let i = 0; i < 2600; i++) {
     ctx.fillStyle = random() < 0.5 ? 'rgba(120,96,74,.07)' : 'rgba(10,14,24,.12)';
@@ -218,7 +223,9 @@ export function makeMarsh(): LandMap {
     wrapped(ctx, () => fillEllipse(ctx, x, y, r * 1.5, r * 0.8, random() * 3));
   }
   ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 26; i++) paintHammock(ctx, random);
+  for (let i = 0; i < 26; i++) {
+    paintHammock(ctx, random);
+  }
   return makeLandMap(canvas);
 }
 
@@ -227,11 +234,13 @@ const FIELD_COLORS = ['#4c4a4c', '#5d534c', '#39443f', '#665848', '#434b55', '#2
 function paintField(ctx: Context, random: Random): void {
   const x = random() * SIZE;
   const y = random() * SIZE;
-  if (noise(x / 8, y / 8) < 0.46) return;
+  if (noise(x / 8, y / 8) < 0.46) {
+    return;
+  }
   const w = 18 + random() * 46;
   const h = w * (0.5 + random() * 0.7);
   const turn = Math.round(random() * 3) * 0.5 + 0.2;
-  const color = FIELD_COLORS[Math.trunc(random() * FIELD_COLORS.length)]!;
+  const color = must(FIELD_COLORS[Math.trunc(random() * FIELD_COLORS.length)]);
   const alpha = 0.35 + random() * 0.5;
   const round = random() < 0.2;
   wrapped(ctx, () => {
@@ -246,7 +255,9 @@ function paintField(ctx: Context, random: Random): void {
     ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.globalAlpha = 0.15;
     ctx.fillStyle = '#0c1422';
-    for (let furrow = -w / 2; furrow < w / 2; furrow += 5) ctx.fillRect(furrow, -h / 2, 1.5, h);
+    for (let furrow = -w / 2; furrow < w / 2; furrow += 5) {
+      ctx.fillRect(furrow, -h / 2, 1.5, h);
+    }
   });
 }
 
@@ -284,12 +295,16 @@ function cutPond(ctx: Context, random: Random): void {
 export function makeCountry(): LandMap {
   const { canvas, ctx } = makeSprite(SIZE, SIZE);
   const random = createRandom(11);
-  const creeks: CreekPoint[][] = [];
+  const creeks: Array<Array<CreekPoint>> = [];
   paintMottle(ctx, { dark: '#1a2638', pale: '#2f3a48', scale: 6, from: 0.3, to: 0.7 });
-  for (let i = 0; i < 520; i++) paintField(ctx, random);
+  for (let i = 0; i < 520; i++) {
+    paintField(ctx, random);
+  }
   ctx.strokeStyle = 'rgba(150,130,120,.20)';
   ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) paintRoads(ctx, random);
+  for (let i = 0; i < 9; i++) {
+    paintRoads(ctx, random);
+  }
   for (let i = 0; i < 4; i++) {
     addCreek(creeks, random, {
       x: random() * SIZE,
@@ -306,7 +321,9 @@ export function makeCountry(): LandMap {
   }
   ctx.globalCompositeOperation = 'destination-out';
   strokeCreeks(ctx, '#000', creeks, { by: 0, times: 1 });
-  for (let i = 0; i < 46; i++) cutPond(ctx, random);
+  for (let i = 0; i < 46; i++) {
+    cutPond(ctx, random);
+  }
   return makeLandMap(canvas);
 }
 
@@ -321,10 +338,10 @@ export interface TownLight {
 }
 
 /** Towns scattered over a square of land `period` wide. */
-export function makeTowns(seed: number, count: number, period: number): TownLight[] {
+export function makeTowns(seed: number, count: number, period: number): Array<TownLight> {
   const random = createRandom(seed);
   const scatter = (spread: number): number => (random() + random() + random() - 1.5) * spread;
-  const lights: TownLight[] = [];
+  const lights: Array<TownLight> = [];
   for (let i = 0; i < count; i++) {
     const townX = random() * period;
     const townZ = random() * period;

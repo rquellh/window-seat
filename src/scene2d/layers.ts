@@ -1,5 +1,6 @@
-/** Layers of cloud, sized for the page and tinted for where the sun is. */
 import { mix, smoothstep } from '../math.ts';
+/** Layers of cloud, sized for the page and tinted for where the sun is. */
+import { must } from '../must.ts';
 import type { Art } from './art.ts';
 import type { Context, Sprite } from './canvas.ts';
 import { linear, makeSprite } from './canvas.ts';
@@ -37,7 +38,7 @@ export interface Deck {
 export interface Layers {
   cirrus: Tile;
   /** Far to near. */
-  decks: Deck[];
+  decks: Array<Deck>;
   scratch: Sprite;
 }
 
@@ -68,7 +69,7 @@ export function makeLayers({ unit, dpr }: Layout, art: Art): Layers {
     const w = mix(1.75, 2.7, (1 / z) ** 0.4) + ((index * 37) % 11) * 0.03;
     return {
       kind: 'sea',
-      mask: art.seas[SEA_MASKS[index]!]!,
+      mask: must(art.seas[must(SEA_MASKS[index])]),
       tile: tile(w, 0.5 * z ** -0.72, z > 8 ? 0.8 : 0.75),
       z,
       haze: (Math.max(0, 8 - index) / 8) ** 1.5 * 0.8,
@@ -79,10 +80,10 @@ export function makeLayers({ unit, dpr }: Layout, art: Art): Layers {
   });
   const islands = ISLAND_Z.map((z, index): Deck => ({
     kind: 'islands',
-    mask: art.islands[index % 2]!,
+    mask: must(art.islands[index % 2]),
     tile: tile(1.9 + index * 0.33, 0.36 * z ** -0.7, z > 8 ? 0.8 : 0.75),
     z,
-    haze: ISLAND_HAZE[index]!,
+    haze: must(ISLAND_HAZE[index]),
     top: 0.62,
     offset: index * 0.77 + 0.3,
     index,
@@ -159,7 +160,9 @@ export function tintLayers(layers: Layers, art: Art, sunNow: number, all: boolea
   const sun = step / SUN_STEPS;
   let painted = 0;
   const isDue = (tile: Tile): boolean => {
-    if (tile.step === step) return false;
+    if (tile.step === step) {
+      return false;
+    }
     const due = painted < 1 || all || tile.step < 0 || Math.abs(tile.step - step) > 4;
     if (due) {
       tile.step = step;
@@ -167,8 +170,12 @@ export function tintLayers(layers: Layers, art: Art, sunNow: number, all: boolea
     }
     return due;
   };
-  if (isDue(layers.cirrus)) paintCirrus(layers.cirrus, art.cirrus, sun, paletteAt(sun));
+  if (isDue(layers.cirrus)) {
+    paintCirrus(layers.cirrus, art.cirrus, sun, paletteAt(sun));
+  }
   for (const deck of layers.decks) {
-    if (isDue(deck.tile)) paintDeck(deck, paletteAt(sun), layers.scratch);
+    if (isDue(deck.tile)) {
+      paintDeck(deck, paletteAt(sun), layers.scratch);
+    }
   }
 }

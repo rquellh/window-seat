@@ -38,7 +38,9 @@ function scuff(g: Context, seed: number): void {
     // along the top, or down either side
     let x = random() * w;
     const y = random() < 0.4 ? random() * h * 0.008 : random() * h;
-    if (y > h * 0.012) x = random() < 0.5 ? random() * w * 0.014 : w - random() * w * 0.014;
+    if (y > h * 0.012) {
+      x = random() < 0.5 ? random() * w * 0.014 : w - random() * w * 0.014;
+    }
     g.fillStyle = `rgba(238,228,206,${0.2 + random() * 0.45})`;
     g.beginPath();
     g.arc(x, y, w * (0.002 + random() * 0.006), 0, 7);
@@ -141,8 +143,8 @@ const TEXT_X = 44;
 const TEXT_WIDTH = 450;
 
 /** Breaks a title into lines, in the current font. A word too long for a line gets one anyway. */
-function wrap(g: Context, title: string): string[] {
-  const lines: string[] = [];
+function wrap(g: Context, title: string): Array<string> {
+  const lines: Array<string> = [];
   let line = '';
   for (const word of title.split(' ')) {
     const longer = line ? `${line} ${word}` : word;
@@ -164,7 +166,9 @@ function fitTitle(g: Context, title: string) {
     const mostLines = size > 58 ? 1 : 2;
     const fits =
       lines.length <= mostLines && lines.every((line) => g.measureText(line).width < TEXT_WIDTH);
-    if (fits || size < 50) return { size, lines };
+    if (fits || size < 50) {
+      return { size, lines };
+    }
   }
 }
 
@@ -188,7 +192,9 @@ export function createGuide(): Guide {
     const spacing = size * 1.02;
     const top = 84 + spacing;
     g.fillStyle = '#54433a';
-    for (const [i, line] of lines.entries()) g.fillText(line, TEXT_X, top + i * spacing);
+    for (const [i, line] of lines.entries()) {
+      g.fillText(line, TEXT_X, top + i * spacing);
+    }
 
     setFont(g, 50, 500);
     g.fillStyle = '#7f5c4c';
@@ -200,7 +206,9 @@ export function createGuide(): Guide {
     g.fillRect(0, 0, GUIDE_WIDTH, GUIDE_HEIGHT);
     g.fillStyle = '#8c5a46';
     g.fillRect(0, 0, GUIDE_WIDTH, 78);
-    if (song) write(song);
+    if (song) {
+      write(song);
+    }
     wearOut(g, GUIDE_WEAR);
     texture.needsUpdate = true;
   }

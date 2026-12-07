@@ -21,7 +21,7 @@ interface Drop {
   phase: number;
 }
 
-function createDrops(): Drop[] {
+function createDrops(): Array<Drop> {
   const random = createRandom(3);
   return Array.from({ length: 250 }, () => ({
     u: random(),
@@ -105,7 +105,9 @@ class RainPainting {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, WIDTH, HEIGHT);
     for (const drop of this.drops) {
-      if (drop.rank * 1.02 > s.rain * 1.6) continue;
+      if (drop.rank * 1.02 > s.rain * 1.6) {
+        continue;
+      }
       const trickles = drop.rank > 0.86;
       const rate = trickles && !reduced ? 0.03 + drop.rank * 0.03 : 0;
       const fall = time * rate * (1 - Math.min(1, speed * 4));
@@ -116,8 +118,12 @@ class RainPainting {
         radius: ((drop.size * SCALE) / 640) * 1.9,
         trickles,
       };
-      if (still > 0.01) this.paintStill(placed, s.rain * still);
-      if (smear > 0.01) this.paintStreak(placed, speed, s.rain * smear, 1 + speed * 24 * smear);
+      if (still > 0.01) {
+        this.paintStill(placed, s.rain * still);
+      }
+      if (smear > 0.01) {
+        this.paintStreak(placed, speed, s.rain * smear, 1 + speed * 24 * smear);
+      }
     }
     g.globalAlpha = 1;
   }
@@ -143,7 +149,9 @@ class RainPainting {
     g.globalAlpha = strength * (speed > 0.12 ? 0.42 : 0.9 - 0.48 * smoothstep(0.06, 0.12, speed));
     // Again a canvas to the left, for a streak that runs off the right edge.
     for (const left of [x, x - WIDTH]) {
-      if (left + reach * 2 < 0) continue;
+      if (left + reach * 2 < 0) {
+        continue;
+      }
       g.setTransform(cos, sin, -sin, cos, left, y);
       g.drawImage(this.drop, -reach, -radius * 0.5, reach * 2, radius);
     }
@@ -197,8 +205,12 @@ export function createRain(kit: Kit): Rain {
   let paintedRain = -1;
 
   function isDue(rain: number, { time, reduced, jumped }: RainFrame): boolean {
-    if (jumped) return true;
-    if (reduced) return Math.abs(rain - paintedRain) > 0.02;
+    if (jumped) {
+      return true;
+    }
+    if (reduced) {
+      return Math.abs(rain - paintedRain) > 0.02;
+    }
     return time - paintedAt > REPAINT || time < paintedAt;
   }
 
@@ -206,9 +218,14 @@ export function createRain(kit: Kit): Rain {
     const raining = s.rain > 0.01;
     own.visible = raining && s.shade < 0.995;
     next.visible = raining;
-    if (frame.jumped) drift = s.t * 0.02;
-    else if (!frame.reduced) drift += frame.dt * s.speed ** 2 * 3.2;
-    if (!raining || !isDue(s.rain, frame)) return;
+    if (frame.jumped) {
+      drift = s.t * 0.02;
+    } else if (!frame.reduced) {
+      drift += frame.dt * s.speed ** 2 * 3.2;
+    }
+    if (!raining || !isDue(s.rain, frame)) {
+      return;
+    }
     painting.paint(s, frame.time, drift, frame.reduced);
     texture.needsUpdate = true;
     paintedAt = frame.time;

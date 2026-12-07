@@ -1,4 +1,5 @@
 import { clamp, mix } from '../math.ts';
+import { must } from '../must.ts';
 import type { SceneState } from '../types.ts';
 import type { Drums } from './drums.ts';
 import type { Instruments, LeadInstrument } from './instruments.ts';
@@ -59,8 +60,8 @@ interface Section {
   /** Starts with few drums. */
   sparse: boolean;
   /** A made-up melody, two bars, and its variation. */
-  phrase: PhraseNote[];
-  answer: PhraseNote[];
+  phrase: Array<PhraseNote>;
+  answer: Array<PhraseNote>;
 }
 
 interface Bar {
@@ -69,13 +70,13 @@ interface Bar {
   n: number;
   chord: Chord;
   nextChord: Chord;
-  voicing: number[];
+  voicing: Array<number>;
   kit: Kit;
   /** Ends with a drum fill, or with the drums dropping out. */
   fill: boolean;
   gap: boolean;
-  strums: Strum[];
-  bass: BassNote[];
+  strums: Array<Strum>;
+  bass: Array<BassNote>;
   /** Seconds between a chord's notes. */
   roll: number;
 }
@@ -98,13 +99,17 @@ function bassNote(kind: BassNote['kind'], root: number, next: number): number {
     case 'fifth':
       return root + 7 > 50 ? root - 5 : root + 7;
     case 'octave':
-      if (root + 12 <= 52) return root + 12;
+      if (root + 12 <= 52) {
+        return root + 12;
+      }
       return root - 12 < 33 ? root : root - 12;
     case 'approach': {
       const up = next > root;
       const note = up ? next - 2 : next + 2;
       const inKey = [1, 2, 4, 6, 7, 9, 11].includes(note % 12);
-      if (inKey) return note;
+      if (inKey) {
+        return note;
+      }
       return up ? note + 1 : note - 1;
     }
   }
@@ -143,8 +148,12 @@ export class Band {
 
   /** Changes mode without losing the beat. */
   setMode(mode: BandMode): void {
-    if (mode === 'coda') this.instruments.damp(this.studio.now + 0.1);
-    if (mode === 'full') this.sections = 1;
+    if (mode === 'coda') {
+      this.instruments.damp(this.studio.now + 0.1);
+    }
+    if (mode === 'full') {
+      this.sections = 1;
+    }
     this.mode = mode;
     this.bars.clear();
     this.section = null;
@@ -153,9 +162,13 @@ export class Band {
   /** Plays the steps up to `limit`, or only counts them. */
   pump(limit: number, state: SceneState, talkEnd: number, silent: boolean): void {
     // skip what was missed while the tab was throttled, rather than bunch it up
-    while (this.time(this.nextStep) < this.studio.now - 0.01) this.nextStep++;
+    while (this.time(this.nextStep) < this.studio.now - 0.01) {
+      this.nextStep++;
+    }
     while (this.time(this.nextStep) < limit) {
-      if (!silent) this.play(this.nextStep, state, talkEnd);
+      if (!silent) {
+        this.play(this.nextStep, state, talkEnd);
+      }
       this.nextStep++;
     }
   }
@@ -171,8 +184,12 @@ export class Band {
     const t = this.time(step) + (step ? studio.random.between(-0.003, 0.004) : 0);
     if (this.mode === 'cloud') {
       // only a heart, slow
-      if (k === 0 || k === 8) drums.thud(t, 0.5 + 0.4 * state.k);
-      if (k === 1 || k === 9) drums.thud(t + 0.1, 0.3 + 0.2 * state.k);
+      if (k === 0 || k === 8) {
+        drums.thud(t, 0.5 + 0.4 * state.k);
+      }
+      if (k === 1 || k === 9) {
+        drums.thud(t + 0.1, 0.3 + 0.2 * state.k);
+      }
       return;
     }
     const now: Step = { bar, k, t, state, talking: t < talkEnd };
@@ -186,8 +203,12 @@ export class Band {
     const { instruments, studio } = this;
     const nextBar = step - k + 16;
     for (const strum of bar.strums) {
-      if (strum.step !== k) continue;
-      if (!strum.top && strum.velocity > 0.45) instruments.damp(t);
+      if (strum.step !== k) {
+        continue;
+      }
+      if (!strum.top && strum.velocity > 0.45) {
+        instruments.damp(t);
+      }
       const notes = strum.top ? bar.voicing.slice(-2) : bar.voicing;
       const end = this.time(Math.min(step + strum.length, nextBar));
       const velocity = strum.velocity * studio.random.between(0.9, 1.05) * (talking ? 0.75 : 1);
@@ -198,7 +219,9 @@ export class Band {
 
   private playBass({ bar, k, t }: Step): void {
     for (const { step, kind, length, velocity } of bar.bass) {
-      if (step !== k) continue;
+      if (step !== k) {
+        continue;
+      }
       const note = bassNote(kind, bar.chord.bass, bar.nextChord.bass);
       const touch = velocity * this.studio.random.between(0.92, 1.04);
       this.instruments.bass(note, t + 0.006, length * STEP_LENGTH * 0.94, touch);
@@ -212,25 +235,37 @@ export class Band {
     const dropOut = bar.gap && k >= 10;
     const backbeat = k === 4 || k === 12;
     this.playHats(now);
-    if (kit !== 'none' && !dropOut) this.playKicks(now);
+    if (kit !== 'none' && !dropOut) {
+      this.playKicks(now);
+    }
     if (kit === 'full') {
       if (backbeat && !dropOut) {
         this.drums.snare(t, (0.95 - 0.3 * state.sun) * random.between(0.92, 1.04));
-        if (random.chance(0.3)) this.drums.rim(t, 0.5);
+        if (random.chance(0.3)) {
+          this.drums.rim(t, 0.5);
+        }
       }
-      if ((k === 9 || k === 15) && random.chance(0.22)) this.drums.snare(t, 0.16);
+      if ((k === 9 || k === 15) && random.chance(0.22)) {
+        this.drums.snare(t, 0.16);
+      }
     }
     if (kit === 'rim' && backbeat) {
       this.drums.rim(t, 0.8);
       this.drums.brush(t, 0.6);
     }
     if (kit === 'brushes') {
-      if (backbeat) this.drums.brush(t, 1, 0.26);
-      else if (k % 4 === 0 || (k % 4 === 3 && random.chance(0.5))) this.drums.brush(t, 0.45, 0.16);
+      if (backbeat) {
+        this.drums.brush(t, 1, 0.26);
+      } else if (k % 4 === 0 || (k % 4 === 3 && random.chance(0.5))) {
+        this.drums.brush(t, 0.45, 0.16);
+      }
     }
     if (bar.fill && k >= 13) {
-      if (kit === 'full') this.drums.snare(t, [0.2, 0.32, 0.46][k - 13]!);
-      else this.drums.rim(t, 0.4);
+      if (kit === 'full') {
+        this.drums.snare(t, must([0.2, 0.32, 0.46][k - 13]));
+      } else {
+        this.drums.rim(t, 0.4);
+      }
     }
   }
 
@@ -238,15 +273,25 @@ export class Band {
     const { kit, section } = bar;
     const { random } = this.studio;
     let velocity = 0.28;
-    if (k % 4 === 2) velocity = 0.85;
-    else if (k % 4 === 0) velocity = 0.5;
+    if (k % 4 === 2) {
+      velocity = 0.85;
+    } else if (k % 4 === 0) {
+      velocity = 0.5;
+    }
     velocity *= random.between(0.8, 1.1) * (talking ? 0.7 : 1);
-    if (kit === 'none' || kit === 'brushes') return;
+    if (kit === 'none' || kit === 'brushes') {
+      return;
+    }
 
     let hit = true;
-    if (k % 2) hit = kit === 'full' && random.chance(k === 7 || k === 15 ? 0.5 : section.hats);
-    else if (kit === 'rim') hit = k % 4 === 2 || random.chance(0.5);
-    if (!hit) return;
+    if (k % 2) {
+      hit = kit === 'full' && random.chance(k === 7 || k === 15 ? 0.5 : section.hats);
+    } else if (kit === 'rim') {
+      hit = k % 4 === 2 || random.chance(0.5);
+    }
+    if (!hit) {
+      return;
+    }
     const open = k === 14 && random.chance(0.2);
     this.drums.hat(t, velocity * (kit === 'rim' ? 0.7 : 1), open ? 0.16 : 0.035);
   }
@@ -255,7 +300,9 @@ export class Band {
     const { kit, section } = bar;
     const onlyFirst = kit === 'hats' || kit === 'brushes';
     for (const { step, velocity } of section.kicks) {
-      if (step !== k || (onlyFirst && k !== 0)) continue;
+      if (step !== k || (onlyFirst && k !== 0)) {
+        continue;
+      }
       this.drums.kick(t, velocity * this.studio.random.between(0.94, 1) * KICK_LEVELS[kit]);
     }
   }
@@ -263,9 +310,13 @@ export class Band {
   private playMelody(now: Step): void {
     const { bar, state, talking } = now;
     const { melody } = bar.section;
-    if (melody === 'drop' || melody === 'motif') this.playMotif(now);
-    else if (melody === 'slow') this.playSlowMotif(now);
-    else if (melody !== 'none' && !talking && !reached(state, 'final')) this.playPhrase(now);
+    if (melody === 'drop' || melody === 'motif') {
+      this.playMotif(now);
+    } else if (melody === 'slow') {
+      this.playSlowMotif(now);
+    } else if (melody !== 'none' && !talking && !reached(state, 'final')) {
+      this.playPhrase(now);
+    }
   }
 
   private playMotif({ bar, k, t, talking }: Step): void {
@@ -273,18 +324,29 @@ export class Band {
     const step = bar.n * 16 + k;
     const drop = melody === 'drop';
     const cabin = this.mode === 'cabin';
-    if (cabin && step >= 64) return;
-    if (talking && !drop && !cabin) return;
+    if (cabin && step >= 64) {
+      return;
+    }
+    if (talking && !drop && !cabin) {
+      return;
+    }
     let loudness = 0.7;
-    if (drop) loudness = 0.95;
-    else if (cabin) loudness = 0.8;
+    if (drop) {
+      loudness = 0.95;
+    } else if (cabin) {
+      loudness = 0.8;
+    }
     for (const motif of MOTIF) {
-      if (motif.step !== step % 64) continue;
+      if (motif.step !== step % 64) {
+        continue;
+      }
       const { note } = motif;
       const length = motif.length * STEP_LENGTH;
       const velocity = (motif.step % 32 === 6 ? 1 : 0.88) * loudness;
       this.instruments.lead(instrument, { note, t, velocity, length, shimmer: drop });
-      if (!drop) continue;
+      if (!drop) {
+        continue;
+      }
       if (step >= 64) {
         const high = { note: note + 12, t: t + 0.012, velocity: 0.24, length };
         this.instruments.lead('bell', high);
@@ -298,7 +360,9 @@ export class Band {
   private playSlowMotif({ bar, k, t }: Step): void {
     const step = bar.n * 16 + k;
     for (const motif of MOTIF) {
-      if (motif.step >= 32 || motif.step * 2 !== step) continue;
+      if (motif.step >= 32 || motif.step * 2 !== step) {
+        continue;
+      }
       this.instruments.lead('rhodes', {
         note: motif.note,
         t: t + this.studio.random.between(0, 0.03),
@@ -315,14 +379,18 @@ export class Band {
     const firstHalfOnly = melody === 'few' || state.phase === 'descent';
     if (n < 2 || ((n === 4 || n === 5) && !firstHalfOnly)) {
       for (const { step, degree } of n < 2 ? phrase : answer) {
-        if (step !== (n % 2) * 16 + k) continue;
+        if (step !== (n % 2) * 16 + k) {
+          continue;
+        }
         const note = this.inHarmony(degree, bar.chord);
-        if (note === null) continue;
+        if (note === null) {
+          continue;
+        }
         const velocity = (step % 4 ? 0.52 : 0.62) * this.studio.random.between(0.85, 1.05);
         this.instruments.lead(instrument, { note, t, velocity, length: 1 });
       }
     } else if (melody === 'phrase' && n === 3 && k === 8) {
-      const octaveUp = SCALE[phrase[0]!.degree]! + 12;
+      const octaveUp = must(SCALE[must(phrase[0]).degree]) + 12;
       const note = octaveUp > 90 ? 78 : octaveUp;
       this.instruments.lead(instrument, { note, t, velocity: 0.28, length: 1 });
     }
@@ -330,13 +398,15 @@ export class Band {
 
   /** The note, or the one below it, whichever suits the chord. */
   private inHarmony(degree: number, chord: Chord): number | null {
-    const choices = [SCALE[degree]!, SCALE[Math.max(0, degree - 1)]!];
+    const choices = [must(SCALE[degree]), must(SCALE[Math.max(0, degree - 1)])];
     return choices.find((note) => !chord.avoid.includes(note % 12)) ?? null;
   }
 
   private barAt(number: number, state: SceneState): Bar {
     const known = this.bars.get(number);
-    if (known) return known;
+    if (known) {
+      return known;
+    }
     if (!this.section || number - this.section.firstBar >= 8) {
       this.section = this.arrange(number, state);
     }
@@ -358,8 +428,8 @@ export class Band {
     const soft = !full || energy < 0.7 || start;
     const isDrop = melody === 'drop' && n === 0;
 
-    const chord = progression[n % progression.length]!;
-    const nextChord = progression[(n + 1) % progression.length]!;
+    const chord = must(progression[n % progression.length]);
+    const nextChord = must(progression[(n + 1) % progression.length]);
     const voicing = this.voice(chord);
     const kit = this.chooseKit(energy, start);
     const fill = n % 4 === 3 && (kit === 'rim' || kit === 'full') && full && random.chance(0.6);
@@ -371,7 +441,7 @@ export class Band {
     if (full) {
       const early = 0.55 + (sparse ? 0.3 : 0) + (melody === 'drop' ? 0.45 : 0);
       const warmth = reached(state, 'descent') ? 1 : early;
-      const notes = [voicing[0]!, voicing[2]!, voicing[3]!];
+      const notes = [must(voicing[0]), must(voicing[2]), must(voicing[3])];
       this.instruments.pad(notes, t, BEAT_LENGTH * 3.7, 0.028 * warmth);
     } else if (mode === 'coda') {
       this.instruments.pad(voicing, t, BEAT_LENGTH * 3.7, 0.022);
@@ -381,43 +451,75 @@ export class Band {
 
   /** How much the drums play: 1 is a full kit, 0 is nothing. They soften with the sun. */
   private energy({ phase, sun, k }: SceneState): number {
-    if (this.mode === 'cabin') return 0.5;
-    if (this.mode !== 'full') return 0;
-    if (phase === 'cruise2') return 0.86 - 0.25 * clamp((sun - 0.4) / 0.15) * k;
-    if (phase === 'descent') return mix(0.6, 0.42, k);
+    if (this.mode === 'cabin') {
+      return 0.5;
+    }
+    if (this.mode !== 'full') {
+      return 0;
+    }
+    if (phase === 'cruise2') {
+      return 0.86 - 0.25 * clamp((sun - 0.4) / 0.15) * k;
+    }
+    if (phase === 'descent') {
+      return mix(0.6, 0.42, k);
+    }
     return phase === 'final' || phase === 'rollout' ? 0.25 : 1;
   }
 
   private chooseKit(energy: number, sparse: boolean): Kit {
-    if (sparse && energy > 0.4) return 'hats';
-    if (energy > 0.7) return 'full';
-    if (energy > 0.45) return 'rim';
+    if (sparse && energy > 0.4) {
+      return 'hats';
+    }
+    if (energy > 0.7) {
+      return 'full';
+    }
+    if (energy > 0.45) {
+      return 'rim';
+    }
     return energy > 0.15 ? 'brushes' : 'none';
   }
 
-  private chooseStrums(soft: boolean, isDrop: boolean): Strum[] {
-    if (this.mode === 'coda') return CODA_STRUM;
-    if (this.mode === 'cloud') return [];
-    if (isDrop) return DROP_STRUM;
+  private chooseStrums(soft: boolean, isDrop: boolean): Array<Strum> {
+    if (this.mode === 'coda') {
+      return CODA_STRUM;
+    }
+    if (this.mode === 'cloud') {
+      return [];
+    }
+    if (isDrop) {
+      return DROP_STRUM;
+    }
     return this.studio.random.pick(soft ? SOFT_STRUMS : STRUMS);
   }
 
-  private chooseBass(energy: number, soft: boolean, isDrop: boolean): BassNote[] {
-    if (this.mode === 'cloud') return [];
-    if (this.mode === 'coda') return CODA_BASS;
-    if (energy < 0.45) return QUIET_BASS;
-    if (isDrop) return LONG_BASS;
+  private chooseBass(energy: number, soft: boolean, isDrop: boolean): Array<BassNote> {
+    if (this.mode === 'cloud') {
+      return [];
+    }
+    if (this.mode === 'coda') {
+      return CODA_BASS;
+    }
+    if (energy < 0.45) {
+      return QUIET_BASS;
+    }
+    if (isDrop) {
+      return LONG_BASS;
+    }
     return this.studio.random.pick(soft ? SOFT_BASS_LINES : BASS_LINES);
   }
 
   /** The chord's voicing nearest the last one, give or take. */
-  private voice(chord: Chord): number[] {
-    let best = chord.voicings[0]!;
+  private voice(chord: Chord): Array<number> {
+    let best = must(chord.voicings[0]);
     let least = Infinity;
     for (const voicing of chord.voicings) {
       let distance = this.studio.random.next() * 4;
-      for (const [i, note] of voicing.entries()) distance += Math.abs(note - this.lastVoicing[i]!);
-      if (distance >= least) continue;
+      for (const [i, note] of voicing.entries()) {
+        distance += Math.abs(note - must(this.lastVoicing[i]));
+      }
+      if (distance >= least) {
+        continue;
+      }
       least = distance;
       best = voicing;
     }
@@ -474,14 +576,16 @@ export class Band {
       dusk ? ['mallet', 'rhodes', 'mallet'] : ['rhodes', 'bell', 'pluck', 'mallet'],
     );
     section.sparse = turn === 5 || (turn === 2 && random.chance(0.5));
-    if (turn === 2) return;
+    if (turn === 2) {
+      return;
+    }
     section.melody = turn === 5 ? 'few' : 'phrase';
 
     let degree = Math.floor(random.between(4, 8));
     const rhythm = random.pick(RHYTHMS);
     const walk = random.pick(WALKS);
     section.phrase = rhythm.map((step, i) => {
-      degree = clamp(degree + (i ? walk[i]! : 0), 1, SCALE.length - 2);
+      degree = clamp(degree + (i ? must(walk[i]) : 0), 1, SCALE.length - 2);
       return { step, degree };
     });
     section.answer = section.phrase.map((note, i) => {

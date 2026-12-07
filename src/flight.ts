@@ -1,8 +1,9 @@
-/** The flight as a pure function of time, shared by picture and sound. */
 import { clamp, mix, smoothstep } from './math.ts';
+/** The flight as a pure function of time, shared by picture and sound. */
+import { must } from './must.ts';
 import type { Flight, FlightEvent, FlightKind, FlightState, Phase } from './types.ts';
 
-const PHASES: Phase[] = [
+const PHASES: Array<Phase> = [
   'boarding',
   'taxi',
   'roll',
@@ -17,14 +18,14 @@ const PHASES: Phase[] = [
 ];
 
 /** When each phase starts, in seconds, then the end. */
-const PLANS: Record<FlightKind, number[]> = {
+const PLANS: Record<FlightKind, Array<number>> = {
   preview: [0, 18, 27, 39, 56, 66, 84, 96, 120, 148, 168, 180],
   full: [0, 60, 110, 132, 175, 300, 1200, 1250, 2100, 2500, 2662, 2700],
 };
 
 /** The value at the start of each phase, then at the end; eased between. */
 const KEYS = {
-  alt: [0, 0, 0, 600, 9000, 16000, 27000, 27000, 27000, 4500, 0, 0],
+  alt: [0, 0, 0, 600, 9000, 16_000, 27_000, 27_000, 27_000, 4500, 0, 0],
   speed: [0, 0, 0.08, 0.4, 0.6, 0.8, 1, 1, 1, 0.6, 0.35, 0],
   pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, -2, 3, 0],
   engine: [0.12, 0.15, 0.3, 1, 0.8, 0.6, 0.42, 0.42, 0.42, 0.28, 0.3, 0.08],
@@ -50,37 +51,57 @@ function roll(k: number) {
 
 /** How deep in cloud. The deck lies between 3000 and 9000 ft leaving Atlanta, and is only wisps by Savannah. */
 function cloudAt(phase: Phase, k: number, sky: number): number {
-  if (phase === 'cloud') return clamp(k / 0.25);
-  if (phase === 'climb') return clamp(1 - sky / EMERGE);
-  if (phase === 'descent') return 0.35 * Math.sin(Math.PI * k) ** 4;
+  if (phase === 'cloud') {
+    return clamp(k / 0.25);
+  }
+  if (phase === 'climb') {
+    return clamp(1 - sky / EMERGE);
+  }
+  if (phase === 'descent') {
+    return 0.35 * Math.sin(Math.PI * k) ** 4;
+  }
   return 0;
 }
 
 function aboveAt(phase: Phase, k: number, sky: number): number {
-  if (phase === 'climb') return clamp(sky / EMERGE);
-  if (phase === 'cruise' || phase === 'turbulence' || phase === 'cruise2') return 1;
-  if (phase === 'descent') return clamp(1 - k * 2);
+  if (phase === 'climb') {
+    return clamp(sky / EMERGE);
+  }
+  if (phase === 'cruise' || phase === 'turbulence' || phase === 'cruise2') {
+    return 1;
+  }
+  if (phase === 'descent') {
+    return clamp(1 - k * 2);
+  }
   return 0;
 }
 
 function turbulenceAt(phase: Phase, k: number): number {
-  if (phase === 'turbulence') return Math.sin(Math.PI * k);
-  if (phase === 'cloud') return 0.35 * Math.sin(Math.PI * k);
+  if (phase === 'turbulence') {
+    return Math.sin(Math.PI * k);
+  }
+  if (phase === 'cloud') {
+    return 0.35 * Math.sin(Math.PI * k);
+  }
   return phase === 'final' ? 0.12 : 0;
 }
 
 function bankAt(phase: Phase, k: number): number {
-  if (phase === 'climb') return 9 * Math.sin(Math.PI * k);
-  if (phase === 'final') return 11 * Math.sin(Math.PI * clamp(k * 1.6)) ** 2;
+  if (phase === 'climb') {
+    return 9 * Math.sin(Math.PI * k);
+  }
+  if (phase === 'final') {
+    return 11 * Math.sin(Math.PI * clamp(k * 1.6)) ** 2;
+  }
   return 0;
 }
 
 export function createFlight(kind: FlightKind): Flight {
   const starts = PLANS[kind];
-  const startOf = (phase: Phase): number => starts[PHASES.indexOf(phase)]!;
-  const duration = starts.at(-1)!;
+  const startOf = (phase: Phase): number => must(starts[PHASES.indexOf(phase)]);
+  const duration = must(starts.at(-1));
   const breakthrough = startOf('climb');
-  const events: FlightEvent[] = [
+  const events: Array<FlightEvent> = [
     { name: 'welcome', t: 5 },
     { name: 'chime', t: startOf('taxi') },
     { name: 'takeoff', t: startOf('roll') },
@@ -98,11 +119,14 @@ export function createFlight(kind: FlightKind): Flight {
   function at(time: number): FlightState {
     const t = clamp(time, 0, duration);
     let i = 0;
-    while (i < PHASES.length - 1 && t >= starts[i + 1]!) i++;
-    const phase = PHASES[i]!;
-    const k = clamp((t - starts[i]!) / (starts[i + 1]! - starts[i]!));
+    while (i < PHASES.length - 1 && t >= must(starts[i + 1])) {
+      i++;
+    }
+    const phase = must(PHASES[i]);
+    const k = clamp((t - must(starts[i])) / (must(starts[i + 1]) - must(starts[i])));
     const sky = t - breakthrough;
-    const key = (values: number[]): number => mix(values[i]!, values[i + 1]!, smoothstep(0, 1, k));
+    const key = (values: Array<number>): number =>
+      mix(must(values[i]), must(values[i + 1]), smoothstep(0, 1, k));
     const sun = key(KEYS.sun);
     return {
       t,

@@ -20,22 +20,22 @@ export interface Glows {
 
 /** The same three wisps of cloud in each color. */
 export interface Wisps {
-  white: Picture[];
-  gray: Picture[];
-  yellow: Picture[];
-  dusk: Picture[];
+  white: Array<Picture>;
+  gray: Array<Picture>;
+  yellow: Array<Picture>;
+  dusk: Array<Picture>;
 }
 
 export interface Art {
-  seas: CloudMask[];
+  seas: Array<CloudMask>;
   towers: CloudMask;
-  islands: CloudMask[];
+  islands: Array<CloudMask>;
   cirrus: Picture;
   wisps: Wisps;
   marsh: LandMap;
   country: LandMap;
-  marshTowns: TownLight[];
-  countryTowns: TownLight[];
+  marshTowns: Array<TownLight>;
+  countryTowns: Array<TownLight>;
   grain: Picture;
   drop: Picture;
   glows: Glows;
@@ -97,7 +97,7 @@ function makeGlow(color: string): Picture {
 
 function makeWisps(): Wisps {
   const white = [makeWisp(3, 1, 1), makeWisp(40, 0.6, 1.5), makeWisp(90, 0.8, 1.2)];
-  const inColor = (color: string): Picture[] => white.map((wisp) => tint(wisp, color));
+  const inColor = (color: string): Array<Picture> => white.map((wisp) => tint(wisp, color));
   return {
     white,
     gray: inColor('#8d959e'),
@@ -162,9 +162,9 @@ export interface Streamer {
 
 /** Where the small things are, always the same. */
 export interface Scatter {
-  drops: Raindrop[];
-  stars: Star[];
-  streamers: Streamer[];
+  drops: Array<Raindrop>;
+  stars: Array<Star>;
+  streamers: Array<Streamer>;
 }
 
 export function makeScatter(): Scatter {

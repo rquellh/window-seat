@@ -16,11 +16,13 @@ const graphics = CI
 // the installed Chrome: there is no browser to download
 const chrome = { channel: 'chrome', launchOptions: { args: [...graphics, '--mute-audio'] } };
 
-const reporter: ReporterDescription[] = [
+const reporter: Array<ReporterDescription> = [
   ['list'],
   ['html', { outputFolder: 'tests/out/report', open: 'never' }],
 ];
-if (CI) reporter.push(['github']);
+if (CI) {
+  reporter.push(['github']);
+}
 
 export default defineConfig({
   outputDir: 'tests/out/results',

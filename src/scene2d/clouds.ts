@@ -1,5 +1,6 @@
-/** Clouds, painted as white masks: spheres piled on spheres, tinted later. */
 import { clamp, mix, mod, smoothstep } from '../math.ts';
+/** Clouds, painted as white masks: spheres piled on spheres, tinted later. */
+import { must } from '../must.ts';
 import { makeMask } from './canvas.ts';
 import type { Random } from './noise.ts';
 import { NOISE_SIZE, createRandom, noise } from './noise.ts';
@@ -33,7 +34,7 @@ function lobeLight(dx: number, dy: number, nz: number, grain: number): number {
 }
 
 /** The bottom fades out between `fade[0]` and `fade[1]` of the height. */
-function renderCloud({ w, h }: Size, lobes: Lobe[], fade: [number, number]): CloudMask {
+function renderCloud({ w, h }: Size, lobes: Array<Lobe>, fade: [number, number]): CloudMask {
   const cover = new Float32Array(w * h);
   const light = new Float32Array(w * h);
   // Whole repeats of the noise, so that the picture tiles.
@@ -54,18 +55,22 @@ function renderCloud({ w, h }: Size, lobes: Lobe[], fade: [number, number]): Clo
         const dx = (column + warpX * r * 0.55 + (grain - 0.5) * 9 - lobe.x) / r;
         const dy = (y + warpY * r * 0.55 + (grain - 0.5) * 9 - lobe.y) / r;
         const distance = dx * dx + dy * dy;
-        if (distance >= 1) continue;
+        if (distance >= 1) {
+          continue;
+        }
         const nz = Math.sqrt(1 - distance);
         const alpha = smoothstep(0, 0.55, nz);
         const value = clamp(lobeLight(dx, dy, nz, grain) * lobe.light);
         const at = y * w + x;
-        light[at]! += (value - light[at]!) * alpha;
-        cover[at]! += (1 - cover[at]!) * alpha;
+        light[at] = must(light[at]) + (value - must(light[at])) * alpha;
+        cover[at] = must(cover[at]) + (1 - must(cover[at])) * alpha;
       }
     }
   }
 
-  for (const [i, lobe] of lobes.toSorted((a, b) => a.z - b.z).entries()) renderLobe(lobe, i);
+  for (const [i, lobe] of lobes.toSorted((a, b) => a.z - b.z).entries()) {
+    renderLobe(lobe, i);
+  }
 
   const mask = (valueAt: (at: number) => number): HTMLCanvasElement =>
     makeMask(w, h, (x, y) => {
@@ -74,15 +79,17 @@ function renderCloud({ w, h }: Size, lobes: Lobe[], fade: [number, number]): Clo
       return 255 * clamp(valueAt(y * w + x) * fading) + Math.random() * 0.9;
     });
   return {
-    body: mask((at) => cover[at]!),
-    light: mask((at) => cover[at]! * light[at]!),
+    body: mask((at) => must(cover[at])),
+    light: mask((at) => must(cover[at]) * must(light[at])),
   };
 }
 
 /** Adds a lobe, smaller ones over its top, and so on for `levels`. */
-function heap(lobes: Lobe[], random: Random, lobe: Lobe, levels: number): void {
+function heap(lobes: Array<Lobe>, random: Random, lobe: Lobe, levels: number): void {
   lobes.push(lobe);
-  if (!levels || lobe.r < 7) return;
+  if (!levels || lobe.r < 7) {
+    return;
+  }
   const count = levels > 1 ? 8 : 6;
   for (let i = 0; i < count; i++) {
     const angle = -Math.PI * (0.02 + (0.96 * (i + random())) / count);
@@ -110,7 +117,7 @@ export function makeSea(seed: number, size: Size, { count, radius }: SeaOptions)
   const { w, h } = size;
   const [small, large] = radius;
   const random = createRandom(seed);
-  const lobes: Lobe[] = [];
+  const lobes: Array<Lobe> = [];
   for (let i = 0; i < count; i++) {
     const x = ((i + random() * 0.9) / count) * w;
     const r = mix(small, large, random() ** 1.6);
@@ -134,7 +141,7 @@ export function makeSea(seed: number, size: Size, { count, radius }: SeaOptions)
 export function makeTowers(seed: number, size: Size): CloudMask {
   const { w, h } = size;
   const random = createRandom(seed);
-  const lobes: Lobe[] = [];
+  const lobes: Array<Lobe> = [];
 
   function addTower(at: number, height: number): void {
     const top = h * (1 - height) + 70;
@@ -188,7 +195,7 @@ export function makeTowers(seed: number, size: Size): CloudMask {
 export function makeIslands(seed: number, size: Size, count: number): CloudMask {
   const { w, h } = size;
   const random = createRandom(seed);
-  const lobes: Lobe[] = [];
+  const lobes: Array<Lobe> = [];
   const base = h * 0.62;
   for (let i = 0; i < count; i++) {
     const x = ((i + 0.2 + random() * 0.6) / count) * w;

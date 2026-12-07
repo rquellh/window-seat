@@ -5,7 +5,7 @@ import type { Samples } from './samples.ts';
 
 /** A short sound: sources that stop together. */
 interface Voice {
-  sources: AudioScheduledSourceNode[];
+  sources: Array<AudioScheduledSourceNode>;
   end: number;
   /** The captain, who talks on when the music is cut. */
   keep: boolean;
@@ -48,7 +48,7 @@ export class Studio {
   readonly ctx: BaseAudioContext;
   readonly random: Random;
   readonly samples: Samples;
-  private voices: Voice[] = [];
+  private voices: Array<Voice> = [];
 
   constructor(ctx: BaseAudioContext, seed: number) {
     this.ctx = ctx;
@@ -62,8 +62,15 @@ export class Studio {
 
   gain(value: number, to?: AudioNode | AudioParam): GainNode {
     const node = new GainNode(this.ctx, { gain: value });
-    if (to instanceof AudioParam) node.connect(to);
-    else if (to) node.connect(to);
+    if (!to) {
+      return node;
+    }
+    // the two kinds are connected by different overloads
+    if ('numberOfInputs' in to) {
+      node.connect(to);
+    } else {
+      node.connect(to);
+    }
     return node;
   }
 
@@ -76,7 +83,9 @@ export class Studio {
     boost = 0,
   ): BiquadFilterNode {
     const node = new BiquadFilterNode(this.ctx, { type, frequency, Q: q, gain: boost });
-    if (to) node.connect(to);
+    if (to) {
+      node.connect(to);
+    }
     return node;
   }
 
@@ -88,7 +97,9 @@ export class Studio {
 
   delay(seconds: number, to?: AudioNode): DelayNode {
     const node = new DelayNode(this.ctx, { delayTime: seconds, maxDelayTime: 1.5 });
-    if (to) node.connect(to);
+    if (to) {
+      node.connect(to);
+    }
     return node;
   }
 
@@ -99,7 +110,9 @@ export class Studio {
     oversample: OverSampleType = 'none',
   ): WaveShaperNode {
     const curve = new Float32Array(2049);
-    for (let i = 0; i < curve.length; i++) curve[i] = bend(i / 1024 - 1);
+    for (let i = 0; i < curve.length; i++) {
+      curve[i] = bend(i / 1024 - 1);
+    }
     const node = new WaveShaperNode(this.ctx, { curve, oversample });
     node.connect(to);
     return node;
@@ -145,8 +158,8 @@ export class Studio {
 
   /** Ends the sources at `end`, then lets go of them and their nodes. */
   addVoice(
-    sources: AudioScheduledSourceNode[],
-    nodes: AudioNode[],
+    sources: Array<AudioScheduledSourceNode>,
+    nodes: Array<AudioNode>,
     end: number,
     keep = false,
   ): void {
@@ -155,9 +168,13 @@ export class Studio {
     let left = sources.length;
     const ended = () => {
       left--;
-      if (left > 0) return;
+      if (left > 0) {
+        return;
+      }
       this.voices = this.voices.filter((other) => other !== voice);
-      for (const node of [...sources, ...nodes]) node.disconnect();
+      for (const node of [...sources, ...nodes]) {
+        node.disconnect();
+      }
     };
     for (const source of sources) {
       source.stop(end);
@@ -168,16 +185,22 @@ export class Studio {
   /** Cuts sounds off at `t`; fade them to silence first. */
   cut(t: number, which: 'all' | 'all but the captain'): void {
     for (const voice of this.voices) {
-      if (voice.end <= t || (voice.keep && which !== 'all')) continue;
+      if (voice.end <= t || (voice.keep && which !== 'all')) {
+        continue;
+      }
       voice.end = t;
-      for (const source of voice.sources) source.stop(t);
+      for (const source of voice.sources) {
+        source.stop(t);
+      }
     }
   }
 
   /** A hit of filtered noise. Returns the filter, or null if it was left out. */
   burst(t: number, to: AudioNode, options: Burst): BiquadFilterNode | null {
     const { length, peak, type, frequency, q, attack, pan = 0 } = options;
-    if (!this.hasRoom('ornament')) return null;
+    if (!this.hasRoom('ornament')) {
+      return null;
+    }
     const source = new AudioBufferSourceNode(this.ctx, {
       buffer: this.samples.white,
       loop: true,

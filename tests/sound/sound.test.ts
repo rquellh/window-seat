@@ -4,11 +4,11 @@ import { openBlank, render } from './render.ts';
 
 const BREAKTHROUGH = 56; // seconds into the preview flight
 type Stretch = [name: string, from: number, to: number];
-const GROUND: Stretch[] = [
+const GROUND: Array<Stretch> = [
   ['at the gate', 0, 18],
   ['while taxiing', 18, 27],
 ];
-const CRUISE: Stretch[] = [
+const CRUISE: Array<Stretch> = [
   ['cruise', 66, 84],
   ['turbulence', 84, 96],
   ['the second cruise', 96, 120],

@@ -1,4 +1,5 @@
 /** Small helpers for drawing on a canvas. */
+import { must } from '../must.ts';
 import type { Paint } from './color.ts';
 import { css } from './color.ts';
 
@@ -17,7 +18,9 @@ export function makeSprite(w: number, h: number): Sprite {
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No 2D canvas');
+  if (!ctx) {
+    throw new Error('No 2D canvas');
+  }
   return { canvas, ctx };
 }
 
@@ -31,7 +34,9 @@ export function makeMask(
   const image = ctx.createImageData(w, h);
   image.data.fill(255);
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) image.data[(y * w + x) * 4 + 3] = alpha(x, y);
+    for (let x = 0; x < w; x++) {
+      image.data[(y * w + x) * 4 + 3] = alpha(x, y);
+    }
   }
   ctx.putImageData(image, 0, 0);
   return canvas;
@@ -50,15 +55,17 @@ export function tint(mask: HTMLCanvasElement, color: Paint): HTMLCanvasElement {
 /** A place along a gradient, 0 to 1, and its color. */
 export type Stop = readonly [at: number, color: string];
 
-function addStops(gradient: CanvasGradient, stops: Stop[]): CanvasGradient {
-  for (const [at, color] of stops) gradient.addColorStop(at, color);
+function addStops(gradient: CanvasGradient, stops: Array<Stop>): CanvasGradient {
+  for (const [at, color] of stops) {
+    gradient.addColorStop(at, color);
+  }
   return gradient;
 }
 
 export function linear(
   ctx: Context,
   [x0, y0, x1, y1]: readonly [number, number, number, number],
-  stops: Stop[],
+  stops: Array<Stop>,
 ): CanvasGradient {
   return addStops(ctx.createLinearGradient(x0, y0, x1, y1), stops);
 }
@@ -69,7 +76,7 @@ export function radial(
   x: number,
   y: number,
   radius: number | readonly [number, number],
-  stops: Stop[],
+  stops: Array<Stop>,
 ): CanvasGradient {
   const [inner, outer] = typeof radius === 'number' ? [0, radius] : radius;
   return addStops(ctx.createRadialGradient(x, y, inner, x, y, outer), stops);
@@ -78,13 +85,15 @@ export function radial(
 type Fill = Context['fillStyle'];
 
 /** The points are x and y in turn. */
-export function polygonPath(ctx: Context, points: number[]): void {
+export function polygonPath(ctx: Context, points: Array<number>): void {
   ctx.beginPath();
-  for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i]!, points[i + 1]!);
+  for (let i = 0; i < points.length; i += 2) {
+    ctx.lineTo(must(points[i]), must(points[i + 1]));
+  }
   ctx.closePath();
 }
 
-export function fillPolygon(ctx: Context, fill: Fill, points: number[]): void {
+export function fillPolygon(ctx: Context, fill: Fill, points: Array<number>): void {
   ctx.fillStyle = fill;
   polygonPath(ctx, points);
   ctx.fill();
@@ -121,9 +130,10 @@ export function roundedPath(
 const WINDOW_EXPONENT = 2 / 3.1;
 const WINDOW_STEPS = 96;
 
+const reach = (v: number): number => Math.sign(v) * Math.abs(v) ** WINDOW_EXPONENT;
+
 /** The shape of an airplane window: between an ellipse and a box. */
 export function windowPath(ctx: Context, x: number, y: number, rx: number, ry: number): void {
-  const reach = (v: number): number => Math.sign(v) * Math.abs(v) ** WINDOW_EXPONENT;
   ctx.beginPath();
   for (let i = 0; i <= WINDOW_STEPS; i++) {
     const angle = (i / WINDOW_STEPS) * FULL_TURN;

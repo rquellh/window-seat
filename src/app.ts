@@ -2,9 +2,11 @@
 import { createFlight } from './flight.ts';
 import { clamp } from './math.ts';
 import { TRACKS } from './music.ts';
+import { must } from './must.ts';
 import type {
   EventName,
   FlightKind,
+  FlightReport,
   License,
   Mode,
   Scene,
@@ -16,8 +18,8 @@ import { CLIPS } from './voice.ts';
 
 /** The app's edges, which tests replace. */
 export interface Edges {
-  createScene(canvas: HTMLCanvasElement): Scene;
-  createSound(): Sound;
+  createScene: (canvas: HTMLCanvasElement) => Scene;
+  createSound: () => Sound;
 }
 
 const LICENSES: Record<License, string> = {
@@ -27,10 +29,8 @@ const LICENSES: Record<License, string> = {
 };
 
 /** An element the page must have. */
-function find<T extends HTMLElement>(id: string, type: new () => T): T {
-  const element = document.getElementById(id);
-  if (!(element instanceof type)) throw new Error(`The page has no ${type.name} #${id}.`);
-  return element;
+function find<T extends HTMLElement = HTMLElement>(id: string): T {
+  return must(document.querySelector<T>(`#${id}`));
 }
 
 function creditsLink(text: string, href: string): HTMLAnchorElement {
@@ -51,289 +51,380 @@ function listCredits(list: HTMLElement): void {
   }
 }
 
-export function startApp({ createScene, createSound }: Edges): void {
-  const canvas = find('c', HTMLCanvasElement);
-  const pass = find('pass', HTMLElement);
-  const form = find('form', HTMLFormElement);
-  const full = find('p45', HTMLInputElement);
-  const boardButton = find('board', HTMLButtonElement);
-  const after = find('after', HTMLElement);
-  const bar = find('bar', HTMLElement);
-  const play = find('play', HTMLButtonElement);
-  const way = find('way', HTMLInputElement);
-  const shadeSlider = find('shade', HTMLInputElement);
-  const musicSlider = find('music', HTMLInputElement);
-  const cabinSlider = find('cabin', HTMLInputElement);
-  const caption = find('cap', HTMLElement);
-  const songName = find('song', HTMLElement);
+class App {
+  readonly #canvas = find<HTMLCanvasElement>('c');
+  readonly #pass = find('pass');
+  readonly #form = find<HTMLFormElement>('form');
+  readonly #full = find<HTMLInputElement>('p45');
+  readonly #boardButton = find('board');
+  readonly #after = find('after');
+  readonly #bar = find('bar');
+  readonly #play = find('play');
+  readonly #way = find<HTMLInputElement>('way');
+  readonly #shadeSlider = find<HTMLInputElement>('shade');
+  readonly #musicSlider = find<HTMLInputElement>('music');
+  readonly #cabinSlider = find<HTMLInputElement>('cabin');
+  readonly #caption = find('cap');
+  readonly #songName = find('song');
 
-  // ?flight=preview or full picks the flight, and ?at=seconds starts the first one part way along
-  const link = new URLSearchParams(location.search);
-  let startAt = Number(link.get('at')) || 0;
-  if (link.get('flight') === 'full') full.checked = true;
-  listCredits(find('credit-list', HTMLElement));
+  readonly #reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  readonly #edges: Edges;
+  readonly #scene: Scene;
+  #sound: Sound;
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const scene = createScene(canvas);
-  let sound = createSound();
-  let kind: FlightKind = 'preview';
-  let flight = createFlight(kind);
-  let mode: Mode = 'gate';
-  let t = 0;
-  let nextEvent = 0;
-  let shade = 0;
-  let drag: { y: number; shade: number } | null = null;
-  let song: Track | null = null;
-  let time = 0; // seconds the picture has been running
-  let last = performance.now();
-  let sinceUpdate = 0;
-  let captionLeft = 0;
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  let songTimer: ReturnType<typeof setTimeout> | undefined;
+  #mode: Mode = 'gate';
+  #kind: FlightKind = 'preview';
+  #flight = createFlight(this.#kind);
+  /** Seconds into the flight. */
+  #t = 0;
+  /** Where the first flight starts. */
+  #startAt = 0;
+  #nextEvent = 0;
+  #shade = 0;
+  #drag: { y: number; shade: number } | null = null;
+  #song: Track | null = null;
+  /** Seconds the picture has been running. */
+  #time = 0;
+  #last = performance.now();
+  #sinceUpdate = 0;
+  /** Seconds until the caption goes away. */
+  #captionLeft = 0;
+  #idleTimer: ReturnType<typeof setTimeout> | undefined;
+  #songTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const state = (): SceneState => ({ ...flight.at(t), shade });
-
-  function resize(): void {
-    const inset = bar.hidden ? 64 : bar.offsetHeight;
-    scene.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1), inset);
+  constructor(edges: Edges) {
+    this.#edges = edges;
+    this.#scene = edges.createScene(this.#canvas);
+    this.#sound = edges.createSound();
   }
 
-  function setLevels(): void {
-    sound.setLevels({ music: Number(musicSlider.value), cabin: Number(cabinSlider.value) });
+  start(): void {
+    this.#readLink();
+    listCredits(find('credit-list'));
+    this.#listenToCard();
+    this.#listenToControls();
+    this.#listenToWindow();
+    this.#listenToVisitor();
+    this.#tickWhenHidden();
+    this.#resize();
+    this.#scene.seek(this.#state());
+    requestAnimationFrame(this.#frame);
   }
 
-  function say(name: EventName): void {
-    const clip = CLIPS[name];
-    if (!clip) return;
-    caption.textContent = clip.text;
-    caption.classList.add('on');
-    captionLeft = clip.dur + 1.5;
+  report(): FlightReport {
+    return {
+      mode: this.#mode,
+      kind: this.#kind,
+      t: this.#t,
+      duration: this.#flight.duration,
+      phase: this.#flight.at(this.#t).phase,
+      shade: this.#shade,
+      song: this.#song?.title ?? null,
+      score: this.#sound.score(),
+      picture: this.#scene.picture,
+      card: this.#scene.card(),
+      window: this.#scene.shadeRect(),
+    };
   }
 
-  function hush(): void {
-    captionLeft = 0;
-    caption.classList.remove('on');
-  }
-
-  /** The card in the seat pocket names the song; if it is out of view, name it on screen for a while. */
-  function nameSong(): void {
-    const playing = sound.playing();
-    if (playing === song) return;
-    song = playing;
-    clearTimeout(songTimer);
-    songName.classList.remove('on');
-    if (!song || scene.card()?.shown) return;
-    songName.textContent = `${song.title} by ${song.artist}`;
-    songName.classList.add('on');
-    songTimer = setTimeout(() => songName.classList.remove('on'), 7000);
-  }
-
-  /** Show the controls, until the visitor has done nothing for a while. */
-  function wake(): void {
-    document.body.classList.remove('idle');
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      if (mode === 'fly') document.body.classList.add('idle');
-    }, 5000);
-  }
-
-  function showPlay(): void {
-    play.textContent = mode === 'pause' ? 'Resume' : 'Pause';
-    wake();
-  }
-
-  function seekTo(to: number): void {
-    t = to;
-    const next = flight.events.findIndex((event) => event.t > t);
-    nextEvent = next < 0 ? flight.events.length : next;
-    hush();
-    scene.seek(state());
-    sound.seek(state());
-  }
-
-  async function board(): Promise<void> {
-    if (mode !== 'gate') return;
-    mode = 'boarding';
-    kind = full.checked ? 'full' : 'preview';
-    flight = createFlight(kind);
-    t = 0;
-    nextEvent = 0;
-    shade = 0;
-    shadeSlider.value = '0';
-    try {
-      await sound.start(state());
-    } catch {
-      mode = 'gate';
-      boardButton.textContent = 'Sound could not start. Try again';
-      return;
+  /** ?flight=preview or full picks the flight, and ?at=seconds starts the first one part way along. */
+  #readLink(): void {
+    const link = new URLSearchParams(location.search);
+    this.#startAt = Number(link.get('at')) || 0;
+    if (link.get('flight') === 'full') {
+      this.#full.checked = true;
     }
-    boardButton.textContent = 'Board';
-    setLevels();
-    if (startAt > 0) seekTo(Math.min(startAt, flight.duration - 1));
-    else scene.seek(state());
-    startAt = 0;
-    last = performance.now();
-    mode = 'fly';
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    pass.classList.add('away');
-    bar.hidden = false;
-    resize();
-    showPlay();
   }
 
-  function arrive(): void {
-    mode = 'landed';
-    sound.finish();
-    wake();
-    form.hidden = true;
-    after.hidden = false;
-    bar.hidden = true;
-    resize();
-    setTimeout(() => pass.classList.remove('away'), 1800);
+  #listenToCard(): void {
+    this.#form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.#board();
+    });
+    find('again').addEventListener('click', () => this.#backToGate());
   }
 
-  function backToGate(): void {
-    form.hidden = false;
-    after.hidden = true;
-    sound.pause();
-    sound = createSound();
-    song = null;
-    t = 0;
-    shade = 0;
-    scene.seek(state());
-    mode = 'gate';
-  }
-
-  function togglePause(): void {
-    if (mode === 'fly') {
-      mode = 'pause';
-      sound.pause();
-    } else if (mode === 'pause') {
-      mode = 'fly';
-      sound.resume();
-      last = performance.now();
+  #listenToControls(): void {
+    this.#play.addEventListener('click', () => this.#togglePause());
+    this.#way.addEventListener('input', () => {
+      if (this.#mode === 'fly' || this.#mode === 'pause') {
+        const { duration } = this.#flight;
+        this.#seekTo(Math.min(Number(this.#way.value) * duration, duration - 3));
+      }
+    });
+    this.#shadeSlider.addEventListener('input', () => {
+      this.#shade = Number(this.#shadeSlider.value);
+    });
+    for (const slider of [this.#musicSlider, this.#cabinSlider]) {
+      slider.addEventListener('input', () => this.#setLevels());
     }
-    showPlay();
   }
 
-  function onWindow({ clientX, clientY }: PointerEvent): boolean {
-    const { x, y, w, h } = scene.shadeRect();
+  /** Dragging on the window moves its shade. */
+  #listenToWindow(): void {
+    const canvas = this.#canvas;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.#onWindow(e)) {
+        return;
+      }
+      this.#drag = { y: e.clientY, shade: this.#shade };
+      canvas.setPointerCapture?.(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      canvas.style.cursor = this.#onWindow(e) ? 'ns-resize' : 'default';
+      if (!this.#drag) {
+        return;
+      }
+      const moved = (e.clientY - this.#drag.y) / this.#scene.shadeRect().h;
+      this.#shade = clamp(this.#drag.shade + moved);
+      this.#shadeSlider.value = String(this.#shade);
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+      canvas.addEventListener(type, () => {
+        this.#drag = null;
+      });
+    }
+  }
+
+  #listenToVisitor(): void {
+    window.addEventListener('keydown', (e) => {
+      this.#wake();
+      if (e.code === 'Space' && e.target === document.body) {
+        e.preventDefault();
+        this.#togglePause();
+      }
+    });
+    for (const type of ['pointermove', 'pointerdown', 'focusin']) {
+      window.addEventListener(type, () => this.#wake());
+    }
+    window.addEventListener('resize', () => this.#resize());
+  }
+
+  #onWindow({ clientX, clientY }: PointerEvent): boolean {
+    const { x, y, w, h } = this.#scene.shadeRect();
     return clientX > x && clientX < x + w && clientY > y && clientY < y + h;
   }
 
-  function announceEvents(): void {
-    while (mode === 'fly') {
-      const event = flight.events[nextEvent];
-      if (!event || event.t > t) return;
-      nextEvent++;
-      scene.event(event.name);
-      sound.event(event.name);
-      say(event.name);
-      if (event.name === 'arrive') arrive();
+  #state(): SceneState {
+    return { ...this.#flight.at(this.#t), shade: this.#shade };
+  }
+
+  #resize(): void {
+    const inset = this.#bar.hidden ? 64 : this.#bar.offsetHeight;
+    this.#scene.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1), inset);
+  }
+
+  #setLevels(): void {
+    this.#sound.setLevels({
+      music: Number(this.#musicSlider.value),
+      cabin: Number(this.#cabinSlider.value),
+    });
+  }
+
+  #say(name: EventName): void {
+    const clip = CLIPS[name];
+    if (!clip) {
+      return;
+    }
+    this.#caption.textContent = clip.text;
+    this.#caption.classList.add('on');
+    this.#captionLeft = clip.dur + 1.5;
+  }
+
+  #hush(): void {
+    this.#captionLeft = 0;
+    this.#caption.classList.remove('on');
+  }
+
+  /** The card in the seat pocket names the song; if it is out of view, name it on screen for a while. */
+  #nameSong(): void {
+    const playing = this.#sound.playing();
+    if (playing === this.#song) {
+      return;
+    }
+    const name = this.#songName;
+    this.#song = playing;
+    clearTimeout(this.#songTimer);
+    name.classList.remove('on');
+    if (!playing || this.#scene.card()?.shown) {
+      return;
+    }
+    name.textContent = `${playing.title} by ${playing.artist}`;
+    name.classList.add('on');
+    this.#songTimer = setTimeout(() => name.classList.remove('on'), 7000);
+  }
+
+  /** Show the controls, until the visitor has done nothing for a while. */
+  #wake(): void {
+    document.body.classList.remove('idle');
+    clearTimeout(this.#idleTimer);
+    this.#idleTimer = setTimeout(() => {
+      if (this.#mode === 'fly') {
+        document.body.classList.add('idle');
+      }
+    }, 5000);
+  }
+
+  #showPlay(): void {
+    this.#play.textContent = this.#mode === 'pause' ? 'Resume' : 'Pause';
+    this.#wake();
+  }
+
+  #seekTo(t: number): void {
+    this.#t = t;
+    const next = this.#flight.events.findIndex((event) => event.t > t);
+    this.#nextEvent = next < 0 ? this.#flight.events.length : next;
+    this.#hush();
+    this.#scene.seek(this.#state());
+    this.#sound.seek(this.#state());
+  }
+
+  async #board(): Promise<void> {
+    if (this.#mode !== 'gate') {
+      return;
+    }
+    this.#mode = 'boarding';
+    this.#kind = this.#full.checked ? 'full' : 'preview';
+    this.#flight = createFlight(this.#kind);
+    this.#t = 0;
+    this.#nextEvent = 0;
+    this.#shade = 0;
+    this.#shadeSlider.value = '0';
+    try {
+      await this.#sound.start(this.#state());
+    } catch {
+      this.#mode = 'gate';
+      this.#boardButton.textContent = 'Sound could not start. Try again';
+      return;
+    }
+    this.#boardButton.textContent = 'Board';
+    this.#setLevels();
+    if (this.#startAt > 0) {
+      this.#seekTo(Math.min(this.#startAt, this.#flight.duration - 1));
+    } else {
+      this.#scene.seek(this.#state());
+    }
+    this.#startAt = 0;
+    this.#last = performance.now();
+    this.#mode = 'fly';
+    document.querySelector<HTMLElement>(':focus')?.blur(); // so that the space bar pauses
+    this.#pass.classList.add('away');
+    this.#bar.hidden = false;
+    this.#resize();
+    this.#showPlay();
+  }
+
+  #arrive(): void {
+    this.#mode = 'landed';
+    this.#sound.finish();
+    this.#wake();
+    this.#form.hidden = true;
+    this.#after.hidden = false;
+    this.#bar.hidden = true;
+    this.#resize();
+    setTimeout(() => this.#pass.classList.remove('away'), 1800);
+  }
+
+  #backToGate(): void {
+    this.#form.hidden = false;
+    this.#after.hidden = true;
+    this.#sound.pause();
+    this.#sound = this.#edges.createSound();
+    this.#song = null;
+    this.#t = 0;
+    this.#shade = 0;
+    this.#scene.seek(this.#state());
+    this.#mode = 'gate';
+  }
+
+  #togglePause(): void {
+    if (this.#mode === 'fly') {
+      this.#mode = 'pause';
+      this.#sound.pause();
+    } else if (this.#mode === 'pause') {
+      this.#mode = 'fly';
+      this.#sound.resume();
+      this.#last = performance.now();
+    }
+    this.#showPlay();
+  }
+
+  #announceEvents(): void {
+    const { events } = this.#flight;
+    for (
+      let event = events[this.#nextEvent];
+      event && event.t <= this.#t;
+      event = events[this.#nextEvent]
+    ) {
+      this.#nextEvent++;
+      this.#scene.event(event.name);
+      this.#sound.event(event.name);
+      this.#say(event.name);
+      if (event.name === 'arrive') {
+        this.#arrive();
+      }
     }
   }
 
   /** Everything but the picture, so that it also runs in a hidden tab. Returns the seconds that passed. */
-  function tick(): number {
+  #tick(): number {
     const now = performance.now();
-    const dt = clamp((now - last) / 1000, 0, 2);
-    last = now;
-    if (mode === 'pause') return 0;
-    time += dt;
-    if (captionLeft > 0) {
-      captionLeft -= dt;
-      if (captionLeft <= 0) hush();
+    const dt = clamp((now - this.#last) / 1000, 0, 2);
+    this.#last = now;
+    if (this.#mode === 'pause') {
+      return 0;
     }
-    if (mode !== 'fly') return dt;
-    t = Math.min(flight.duration, t + dt);
-    announceEvents();
-    sinceUpdate += dt;
-    if (sinceUpdate > 0.1) {
-      sinceUpdate = 0;
-      sound.update(state());
-      nameSong();
-      way.value = String(t / flight.duration);
+    this.#time += dt;
+    if (this.#captionLeft > 0) {
+      this.#captionLeft -= dt;
+      if (this.#captionLeft <= 0) {
+        this.#hush();
+      }
+    }
+    if (this.#mode === 'fly') {
+      this.#fly(dt);
     }
     return dt;
   }
 
-  function frame(): void {
-    requestAnimationFrame(frame); // first, so that one bad frame cannot stop the rest
-    const dt = Math.min(tick(), 0.1);
-    scene.draw(state(), { time, dt, reduced, song });
+  #fly(dt: number): void {
+    const { duration } = this.#flight;
+    this.#t = Math.min(duration, this.#t + dt);
+    this.#announceEvents();
+    this.#sinceUpdate += dt;
+    if (this.#sinceUpdate > 0.1) {
+      this.#sinceUpdate = 0;
+      this.#sound.update(this.#state());
+      this.#nameSong();
+      this.#way.value = String(this.#t / duration);
+    }
   }
 
+  readonly #frame = (): void => {
+    requestAnimationFrame(this.#frame); // first, so that one bad frame cannot stop the rest
+    const dt = Math.min(this.#tick(), 0.1);
+    this.#scene.draw(this.#state(), {
+      time: this.#time,
+      dt,
+      reduced: this.#reduced,
+      song: this.#song,
+    });
+  };
+
   /** Browsers slow the timers of a hidden tab, but not a worker's. */
-  function tickWhenHidden(): void {
+  #tickWhenHidden(): void {
     const code = 'setInterval(() => postMessage(0), 100)';
     const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     worker.addEventListener('message', () => {
-      if (document.hidden && mode === 'fly') tick();
+      if (document.hidden && this.#mode === 'fly') {
+        this.#tick();
+      }
     });
   }
+}
 
-  function listen(): void {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      void board();
-    });
-    find('again', HTMLButtonElement).addEventListener('click', backToGate);
-    play.addEventListener('click', togglePause);
-    way.addEventListener('input', () => {
-      if (mode !== 'fly' && mode !== 'pause') return;
-      seekTo(Math.min(Number(way.value) * flight.duration, flight.duration - 3));
-    });
-    shadeSlider.addEventListener('input', () => {
-      shade = Number(shadeSlider.value);
-    });
-    musicSlider.addEventListener('input', setLevels);
-    cabinSlider.addEventListener('input', setLevels);
-
-    canvas.addEventListener('pointerdown', (e) => {
-      if (!onWindow(e)) return;
-      drag = { y: e.clientY, shade };
-      canvas.setPointerCapture?.(e.pointerId);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      canvas.style.cursor = onWindow(e) ? 'ns-resize' : 'default';
-      if (!drag) return;
-      shade = clamp(drag.shade + (e.clientY - drag.y) / scene.shadeRect().h);
-      shadeSlider.value = String(shade);
-    });
-    for (const type of ['pointerup', 'pointercancel']) {
-      canvas.addEventListener(type, () => {
-        drag = null;
-      });
-    }
-
-    window.addEventListener('keydown', (e) => {
-      wake();
-      if (e.code !== 'Space' || e.target !== document.body) return;
-      e.preventDefault();
-      togglePause();
-    });
-    for (const type of ['pointermove', 'pointerdown', 'focusin'])
-      window.addEventListener(type, wake);
-    window.addEventListener('resize', resize);
-  }
-
-  window.flightReport = () => ({
-    mode,
-    kind,
-    t,
-    duration: flight.duration,
-    phase: flight.at(t).phase,
-    shade,
-    song: song?.title ?? null,
-    score: sound.score(),
-    picture: scene.picture,
-    card: scene.card(),
-    window: scene.shadeRect(),
-  });
-
-  listen();
-  tickWhenHidden();
-  resize();
-  scene.seek(state());
-  requestAnimationFrame(frame);
+export function startApp(edges: Edges): void {
+  const app = new App(edges);
+  app.start();
+  window.flightReport = () => app.report();
 }

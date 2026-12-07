@@ -1,6 +1,7 @@
-/** The terminal at Savannah, behind palms. The origin is where its middle stands. */
 import { IcosahedronGeometry, PlaneGeometry } from 'three';
 import type { BufferGeometry } from 'three';
+/** The terminal at Savannah, behind palms. The origin is where its middle stands. */
+import { must } from '../../must.ts';
 import { createRandom } from '../random.ts';
 import { GLOW, ModelBuilder, place } from './builder.ts';
 import type { Vec3 } from './builder.ts';
@@ -65,7 +66,7 @@ function addFrond(model: ModelBuilder, [x, y, z]: Vec3, i: number, random: () =>
   const joints = 9;
   const angle = (i / 17) * 6.283 + random() * 0.3;
   const length = 3.7 + random() * 1.3;
-  const rise = [1.5, 0.75, 0.1][i % 3]!;
+  const rise = must([1.5, 0.75, 0.1][i % 3]);
   const dx = Math.cos(angle);
   const dz = Math.sin(angle);
   const points = Array.from({ length: joints + 1 }, (_, j): Vec3 => {
@@ -77,8 +78,8 @@ function addFrond(model: ModelBuilder, [x, y, z]: Vec3, i: number, random: () =>
     ];
   });
   for (let j = 0; j < joints; j++) {
-    const from = points[j]!;
-    const to = points[j + 1]!;
+    const from = must(points[j]);
+    const to = must(points[j + 1]);
     model.beam(from, to, 0.045, PALM, { segments: 3 });
     addLeaflets(model, from, to, [dx, dz], Math.sin(((j + 1.4) / 10.6) * 3.14));
   }
@@ -92,7 +93,9 @@ function addPalm(model: ModelBuilder, { x, z, height, lean }: Palm, random: () =
     model.beam(from, to, 0.26 - 0.07 * k, PALM, { segments: 6 });
     from = to;
   }
-  for (let i = 0; i < 17; i++) addFrond(model, [x + lean, height, z], i, random);
+  for (let i = 0; i < 17; i++) {
+    addFrond(model, [x + lean, height, z], i, random);
+  }
 }
 
 function addTerminal(model: ModelBuilder): void {

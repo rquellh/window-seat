@@ -79,7 +79,7 @@ export interface FlightState {
 export interface Flight {
   /** Seconds. */
   duration: number;
-  events: FlightEvent[];
+  events: Array<FlightEvent>;
   at(t: number): FlightState;
 }
 
@@ -218,6 +218,7 @@ export interface FlightReport {
 
 declare global {
   interface Window {
-    flightReport?: () => FlightReport;
+    /** There once the app has started. */
+    flightReport: () => FlightReport;
   }
 }

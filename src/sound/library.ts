@@ -1,8 +1,11 @@
 import { TRACKS } from '../music.ts';
+import { must } from '../must.ts';
 
 export async function fetchAudio(file: string): Promise<ArrayBuffer> {
   const response = await fetch(file);
-  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`${file}: ${response.status}`);
+  }
   return response.arrayBuffer();
 }
 
@@ -15,7 +18,7 @@ export class Library {
 
   constructor() {
     for (const i of [0, 1]) {
-      const download = fetchAudio(TRACKS[i]!.file);
+      const download = fetchAudio(must(TRACKS[i]).file);
       download.catch(() => {}); // load() deals with it
       this.early.set(i, download);
     }
@@ -23,7 +26,9 @@ export class Library {
 
   get(i: number, ctx: BaseAudioContext): AudioBuffer | null | false {
     const known = this.buffers.get(i);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      return known;
+    }
     this.makeSpace(i);
     this.buffers.set(i, null);
     void this.load(i, ctx);
@@ -34,12 +39,14 @@ export class Library {
   private makeSpace(i: number): void {
     for (const [k, buffer] of this.buffers) {
       const keep = k === i || k === i - 1 || (k < 2 && i < 2);
-      if (buffer && !keep) this.buffers.delete(k);
+      if (buffer && !keep) {
+        this.buffers.delete(k);
+      }
     }
   }
 
   private async load(i: number, ctx: BaseAudioContext): Promise<void> {
-    const download = this.early.get(i) ?? fetchAudio(TRACKS[i]!.file);
+    const download = this.early.get(i) ?? fetchAudio(must(TRACKS[i]).file);
     this.early.delete(i);
     try {
       this.buffers.set(i, await ctx.decodeAudioData(await download));

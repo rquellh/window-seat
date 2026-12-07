@@ -16,7 +16,7 @@ type Step = readonly [margin: number, depth: number, v: number];
  * The frame's cross section, from the wall to the pane: how far past the pane's edge, how deep (0 is the wall, 1 the
  * pane), and the v it is painted with.
  */
-const PROFILE: readonly Step[] = [
+const PROFILE: ReadonlyArray<Step> = [
   [FRAME, 0.04, 0],
   [FRAME - 0.001, -0.1, 0.06],
   [FRAME - 0.004, -0.17, 0.12],
@@ -62,9 +62,9 @@ const SIDES = 128;
 
 /** A frame, from the wall in to the pane. */
 function frameGeometry(centerX: number): BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+  const positions: Array<number> = [];
+  const uvs: Array<number> = [];
+  const indices: Array<number> = [];
   for (const [margin, depth, v] of PROFILE) {
     for (let i = 0; i <= SIDES; i++) {
       const outline = windowOutline(((i % SIDES) / SIDES) * Math.PI * 2, margin);
@@ -115,7 +115,9 @@ export function addWindowFrames(kit: Kit): void {
     paint: FRAME_PAINT,
     light: FRAME_LIGHT,
   });
-  for (const x of WINDOW_XS) addMesh(kit.scene, frameGeometry(x), material);
+  for (const x of WINDOW_XS) {
+    addMesh(kit.scene, frameGeometry(x), material);
+  }
 }
 
 const PANE = /* glsl */ `

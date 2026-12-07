@@ -78,7 +78,9 @@ function drawPane({ ctx, layout }: Stage, x: number, vignette: number): void {
 export function drawPanes(stage: Stage, { s, inRain, dawn, bloom }: Frame): void {
   drawGrain(stage);
   const vignette = 1 - 0.75 * Math.max(bloom, clamp(s.cloud) * (inRain ? dawn : 1));
-  for (const x of stage.layout.windows) drawPane(stage, x, vignette);
+  for (const x of stage.layout.windows) {
+    drawPane(stage, x, vignette);
+  }
 }
 
 /** Light getting in around the edges of the shade. */
@@ -114,7 +116,9 @@ export function drawShade(stage: Stage, frame: Frame): void {
   const { cx, cy, unit, halfW } = layout;
   const { s, inRain, palette, light, sunX, sunY, horizonY } = frame;
   const shade = clamp(s.shade);
-  if (shade <= 0.002) return;
+  if (shade <= 0.002) {
+    return;
+  }
   const x = cx - halfW * 1.05;
   const w = halfW * 2.1;
   const h = unit * 1.06;
@@ -139,7 +143,9 @@ export function drawShade(stage: Stage, frame: Frame): void {
   }
   drawShadeEdges(stage, frame, bottom);
   ctx.globalCompositeOperation = 'source-over';
-  if (bottom >= cy + unit / 2) return;
+  if (bottom >= cy + unit / 2) {
+    return;
+  }
   ctx.fillStyle = linear(
     ctx,
     [0, bottom, 0, bottom + unit * 0.02],
@@ -153,7 +159,9 @@ export function drawShade(stage: Stage, frame: Frame): void {
 
 /** How dark the cabin is. */
 function darkness({ s, inRain, dawn, bloom }: Frame): number {
-  if (s.phase === 'cloud') return 0.24 - 0.12 * dawn;
+  if (s.phase === 'cloud') {
+    return 0.24 - 0.12 * dawn;
+  }
   const dark = inRain
     ? mix(0.1, 0.26, smoothstep(0, 1, s.p * 5))
     : smoothstep(0.4, 1, s.sun) * 0.3 + 0.1;
@@ -175,7 +183,9 @@ function castStrength(frame: Frame): number {
 /** Recolors the light when its color has changed enough to see. */
 function tintLight(cabin: CabinArt, color: Rgb): void {
   const key = color.map((v) => Math.round(v / 3)).join(',');
-  if (key === cabin.lightKey) return;
+  if (key === cabin.lightKey) {
+    return;
+  }
   cabin.lightKey = key;
   const { ctx, canvas } = cabin.tintedLight;
   ctx.globalCompositeOperation = 'source-over';
@@ -197,7 +207,9 @@ function tintedPatch(cabin: CabinArt, color: Rgb): HTMLCanvasElement {
 /** How bright the patch of sunlight in the cabin is. */
 function sunPatch(frame: Frame): number {
   const { s, inRain, sinceBreak } = frame;
-  if (inRain || s.phase === 'rollout' || s.phase === 'final' || sinceBreak < 0) return 0;
+  if (inRain || s.phase === 'rollout' || s.phase === 'final' || sinceBreak < 0) {
+    return 0;
+  }
   return smoothstep(0.8, 3.5, sinceBreak) * (1 - smoothstep(0.42, 0.66, s.sun)) * openness(frame);
 }
 
@@ -242,7 +254,9 @@ function drawWall(stage: Stage, frame: Frame, cast: number): void {
     ctx.drawImage(cabin.tintedLight.canvas, 0, 0, w, h);
   }
   const patch = sunPatch(frame);
-  if (patch > 0.01 && (phone || wide)) drawSunPatch(stage, frame, patch);
+  if (patch > 0.01 && (phone || wide)) {
+    drawSunPatch(stage, frame, patch);
+  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -442,5 +456,7 @@ export function drawCabin(stage: Stage, frame: Frame): void {
   drawWall(stage, frame, cast);
   drawProps(stage, frame, cast);
   drawGlass(stage, frame, Math.min(1, cast));
-  if (frame.motion.belt > 0.01) drawBeltSign(stage, frame.motion.belt);
+  if (frame.motion.belt > 0.01) {
+    drawBeltSign(stage, frame.motion.belt);
+  }
 }

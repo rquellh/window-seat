@@ -1,5 +1,6 @@
 import { mix } from '../math.ts';
 import { TRACKS, songAt } from '../music.ts';
+import { must } from '../must.ts';
 import type { Phase, SceneState, ScoreSource, Track } from '../types.ts';
 import type { Turn } from './dials.ts';
 import { mellowness } from './mixer.ts';
@@ -41,11 +42,13 @@ export class Radio {
   }
 
   playing(): Track | null {
-    return this.current && TRACKS[this.current.i]!;
+    return this.current && must(TRACKS[this.current.i]);
   }
 
   source(state: SceneState): ScoreSource {
-    if (this.current) return 'recorded';
+    if (this.current) {
+      return 'recorded';
+    }
     return this.covers(state) ? 'loading' : 'generated';
   }
 
@@ -53,8 +56,12 @@ export class Radio {
   pump(state: SceneState, mayStart: boolean): void {
     const { i, off } = songAt(state.t, state.sky);
     const buffer = this.tracks.get(i);
-    if (i === 0 || off > TRACKS[i]!.dur - LOAD_AHEAD) this.tracks.get((i + 1) % TRACKS.length);
-    if (this.current?.i === i || !buffer || !mayStart) return;
+    if (i === 0 || off > must(TRACKS[i]).dur - LOAD_AHEAD) {
+      this.tracks.get((i + 1) % TRACKS.length);
+    }
+    if (this.current?.i === i || !buffer || !mayStart) {
+      return;
+    }
     this.play(i, buffer, this.studio.now + 0.04, off + 0.04, off < 1 ? 0.05 : 0.5);
   }
 
@@ -65,13 +72,15 @@ export class Radio {
     const source = new AudioBufferSourceNode(this.studio.ctx, { buffer });
     source.connect(level);
     level.gain.setValueAtTime(0, t);
-    level.gain.setTargetAtTime(TRACKS[i]!.gain, t, fade);
+    level.gain.setTargetAtTime(must(TRACKS[i]).gain, t, fade);
     source.start(t, offset);
     this.current = { i, source, level };
   }
 
   stop(t: number, fade: number): void {
-    if (!this.current) return;
+    if (!this.current) {
+      return;
+    }
     const { source, level } = this.current;
     this.current = null;
     level.gain.cancelScheduledValues(t);
@@ -101,8 +110,11 @@ export class Radio {
       rollout: 0.9,
     };
     let brightness = 6500;
-    if (aboveClouds) brightness = mix(18000, 11000, mellowness(state));
-    else if (phase === 'cloud') brightness = mix(1200, 2600, k);
+    if (aboveClouds) {
+      brightness = mix(18_000, 11_000, mellowness(state));
+    } else if (phase === 'cloud') {
+      brightness = mix(1200, 2600, k);
+    }
     turn(this.level.gain, levels[phase], quick ? 0.02 : 0.5);
     turn(this.high.frequency, aboveClouds ? 20 : 60, quick ? 0.02 : 0.5);
     turn(this.low.frequency, brightness, quick ? 0.02 : 0.6);
