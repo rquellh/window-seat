@@ -32,5 +32,5 @@ Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` 
 ## License
 
 The code is under the [Apache License 2.0](LICENSE). The songs in `public/music` are not: each keeps its artist's license,
-listed in `src/music.ts` and on the start card. The captain's voice was made with
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open-source speech model.
+listed in `src/music.ts` and on the start card. The captain's voice was made with [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) and
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), open-source speech models.

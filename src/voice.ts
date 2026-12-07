@@ -1,4 +1,4 @@
-/** The captain's announcements: one recording, with a clip for each. The voice is Kokoro's am_michael. */
+/** The captain's announcements: one recording, with a clip for each. The voice was made with Chatterbox. */
 import type { Clip, EventName } from './types.ts';
 
 export const VOICE_FILE = 'voice.wav';
@@ -6,22 +6,22 @@ export const VOICE_FILE = 'voice.wav';
 export const CLIPS: Partial<Record<EventName, Clip>> = {
   welcome: {
     from: 0,
-    dur: 8.776,
-    text: "Good evening from the flight deck. Short flight to Savannah tonight, about forty-five minutes. A little rain here, but it's clear on top.",
+    dur: 9.104,
+    text: "Good evening, folks, this is your captain. Short flight tonight, about forty-five minutes down to Savannah. Little bit of rain here, but it's nice and clear up on top.",
   },
   level: {
-    from: 9.1761,
-    dur: 4.521,
-    text: "We've reached our cruising altitude. Nice sunset out the right side.",
+    from: 9.5041,
+    dur: 5.817,
+    text: "Alright, folks, we're up at our cruising altitude. If you're on the right side, that's a real nice sunset out there.",
   },
   descent: {
-    from: 14.0978,
-    dur: 2.604,
-    text: "Folks, we've started down into Savannah.",
+    from: 15.7211,
+    dur: 4.514,
+    text: "And folks, we've started down into Savannah. We'll have you on the ground shortly.",
   },
   arrive: {
-    from: 17.1027,
-    dur: 1.424,
-    text: 'Welcome to Savannah.',
+    from: 20.6359,
+    dur: 3.335,
+    text: 'Well, welcome to Savannah, folks. Enjoy your evening.',
   },
 };

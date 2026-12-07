@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { mountFlying, screen, slider, slideTo } from '../support/mount.ts';
 
-const WELCOME = /^Good evening from the flight deck/;
+const WELCOME = /^Good evening, folks/;
 
 describe('captions', () => {
   it('show what the captain says when the moment comes, then go away', async () => {

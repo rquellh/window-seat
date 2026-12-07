@@ -121,7 +121,7 @@ screen.getByRole('radio', { name: '45 min flight' });
 screen.getByRole('img', { name: /airplane window/ }); // the picture
 screen.getByRole('button', { name: 'Pause' }); // or Resume
 slider('Position along the flight'); // or Shade, Music, Cabin
-screen.getByText(/^Good evening from the flight deck/); // a caption
+screen.getByText(/^Good evening, folks/); // a caption
 ```
 
 Always act through `user`, never `fireEvent`:
