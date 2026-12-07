@@ -23,6 +23,7 @@
       },
       event: function (n) { out.event(n); cabin.event(n); },
       seek: function (s) { out.seek(s); cabin.seek(s); },
+      songShown: cabin.songShown,
       shadeRect: function () { return view.rect(0); }
     };
   }

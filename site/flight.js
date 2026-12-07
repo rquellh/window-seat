@@ -38,6 +38,7 @@
         o.deckOpen = i < 7 ? 0 : i === 7 ? k : 1;                                  // 0 = solid deck, 1 = broken, coast visible
         o.turb = o.phase === 'turbulence' ? Math.sin(Math.PI * k) : o.phase === 'cloud' ? .35 * Math.sin(Math.PI * k) : o.phase === 'final' ? .12 : 0;
         o.bank = o.phase === 'climb' ? 9 * Math.sin(Math.PI * k) : o.phase === 'final' ? 11 * Math.pow(Math.sin(Math.PI * clamp(k * 1.6)), 2) : 0; // + = right wing down, window looks lower
+        o.sky = t - T[4];                                                            // seconds since the breakthrough
         o.gear = (o.phase === 'final' && k > .02) || i === 10 || i < 3;
         o.belt = i < 5 || i === 6 || i >= 8;
         o.lights = o.sun > .4 ? clamp((o.sun - .4) / .4) : 0;                     // towns switching on

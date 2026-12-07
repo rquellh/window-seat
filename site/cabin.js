@@ -81,7 +81,40 @@
       var c = mk(256, 256), g = c.g; g.fillStyle = '#ece6d6'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#2b7a80'; g.fillRect(0, 0, 256, 74);
       g.fillStyle = '#f4efe2'; g.font = '600 34px Barlow, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('SAFETY', 128, 50);
       g.strokeStyle = '#2b7a80'; g.lineWidth = 5; g.lineCap = 'round'; for (var i = 0; i < 3; i++) { g.strokeRect(20 + i * 76, 96, 62, 70); g.beginPath(); g.arc(51 + i * 76, 116, 9, 0, 7); g.moveTo(51 + i * 76, 126); g.lineTo(51 + i * 76, 148); g.stroke(); }
-      return tex(c, 0, 1);
+      wear(g, 256, 256, 3); return tex(c, 0, 1);
+    }
+    function wear(g, w, h, seed) {                                           // thumbed paper: rubbed edges, creases, scuffs, a lost corner's stain
+      var r = rng(seed * 7919), i, x, y, q; g.save(); g.lineCap = 'round';
+      for (i = 0; i < 90; i++) { g.fillStyle = r() < .5 ? 'rgba(255,248,230,' + r() * .10 + ')' : 'rgba(60,40,28,' + r() * .08 + ')'; g.beginPath(); g.ellipse(r() * w, r() * h, r() * w * .05, r() * w * .012, r() * 3, 0, 7); g.fill(); }
+      for (i = 0; i < 70; i++) { x = r() * w; y = r() < .4 ? r() * h * .008 : r() * h; if (y > h * .012) x = r() < .5 ? r() * w * .014 : w - r() * w * .014; g.fillStyle = 'rgba(238,228,206,' + (.2 + r() * .45) + ')'; g.beginPath(); g.arc(x, y, w * (.002 + r() * .006), 0, 7); g.fill(); }
+      (seed === 5 ? [[.80, 0, 1, .16]] : seed === 3 ? [[0, .42, .13, 0]] : [[.1, 0, .16, .6]]).forEach(function (k) { [['rgba(40,26,18,.28)', 0], ['rgba(255,248,230,.45)', w * .006]].forEach(function (c) { g.strokeStyle = c[0]; g.lineWidth = w * .006; g.beginPath(); g.moveTo(k[0] * w, k[1] * h + c[1]); g.quadraticCurveTo((k[0] + k[2]) / 2 * w + w * .01, (k[1] + k[3]) / 2 * h + c[1] + w * .008, k[2] * w, k[3] * h + c[1]); g.stroke(); }); });
+      q = g.createLinearGradient(0, h * .22, 0, h * .56); q.addColorStop(0, 'rgba(22,16,14,0)'); q.addColorStop(1, 'rgba(22,16,14,.42)'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.restore();
+    }
+    function magazine() {                                                    // last month's, face out and faded
+      var c = mk(512, 600), g = c.g, q = g.createLinearGradient(0, 0, 0, 340); q.addColorStop(0, '#5f7480'); q.addColorStop(.55, '#a98d78'); q.addColorStop(1, '#8a6f63'); g.fillStyle = q; g.fillRect(0, 0, 512, 600);
+      g.fillStyle = '#566069'; g.beginPath(); g.moveTo(0, 250); g.quadraticCurveTo(150, 190, 290, 245); g.quadraticCurveTo(400, 285, 512, 230); g.lineTo(512, 600); g.lineTo(0, 600); g.fill();
+      g.fillStyle = '#b9aa92'; g.fillRect(0, 0, 512, 14);
+      wear(g, 512, 600, 11); return tex(c, 0, 1);
+    }
+    // a limp sheet w by h: the top flops out of the pocket by `flop`, one corner further than the other by `twist`
+    function sheet(w, h, flop, twist) {
+      var g = new T3.PlaneGeometry(w, h, 14, 14); bend(g, function (o) { var k = max(0, o.y / h + .5 - .4) / .6; o.z += flop * k * k + twist * (o.x / w) * k + .0025 * cos(o.x / w * PI) * (1 - k); });
+      g.computeVertexNormals(); return g;
+    }
+    var paper = function (w, h) { return 'vec2 pq=(vU-.5)*vec2(' + f(w) + ',' + f(h) + '); vec2 pd=abs(pq)-vec2(' + f(w / 2 - .005) + ',' + f(h / 2 - .005) + '); pd+=.0004*sin(pq.yx*110.+1.); if(length(max(pd,0.))>.005) discard; if(pq.x+pq.y>' + f(w / 2 + h / 2 - .009) + ') discard;'; };
+    var guideC = mk(590, 650), guideT = tex(guideC, 0, 1), guideFor;
+    function paintGuide(song) {                                             // in-flight music booklet: only its top half shows above the pocket
+      var g = guideC.g, lines, size = 74, y;
+      guideFor = song; g.fillStyle = '#cfc5b0'; g.fillRect(0, 0, 590, 650); g.fillStyle = '#8c5a46'; g.fillRect(0, 0, 590, 78);
+      function font(px, wt) { g.font = wt + ' ' + px + 'px Barlow, Helvetica, Arial, sans-serif'; }
+      function wrap(t) { var out = [''], i = 0; t.split(' ').forEach(function (w) { var k = out[i] ? out[i] + ' ' + w : w; if (out[i] && g.measureText(k).width > 450) out[++i] = w; else out[i] = k; }); return out; }
+      g.textAlign = 'left'; g.fillStyle = '#e4dac6'; font(50, 600); if (song) g.fillText('NOW PLAYING', 44, 60);
+      g.fillStyle = '#54433a';
+      for (;; size -= 4) { font(size, 600); lines = wrap(song ? song.title : ''); if (size < 50 || lines.length < (size > 58 ? 2 : 3) && lines.every(function (l) { return g.measureText(l).width < 450; })) break; }
+      y = 84 + size * 1.02; lines.forEach(function (l, i) { g.fillText(l, 44, y + i * size * 1.02); });
+      if (song) { font(50, 500); g.fillStyle = '#7f5c4c'; g.fillText(song.artist, 44, y + (lines.length - 1) * size * 1.02 + 56, 450); }
+      wear(g, 590, 650, 5);
+      guideT.needsUpdate = true;
     }
     function belt() {
       var c = mk(256, 128), g = c.g; g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.translate(128, 62);
@@ -301,6 +334,7 @@
     var shellM = mat({ col: '#8d8074', det: SP, scale: 10, amt: .10, spec: .12, rough: .9, rim: .03 });
     var darkM = mat({ col: '#3a3433', det: SP, scale: 10, amt: .1, spec: .15, rough: .8 });
     var lea = mat({ col: '#43566b', det: FB, scale: 26, amt: .3, spec: .06, rough: .9, rim: .12, pre: 'float qy=p.y-' + f(TY + .2085) + '; ao*=1.-.4*smoothstep(.0014,.0005,abs(qy)); alb*=1.+.22*step(0.,qy);' });
+    var guide;
     function chair(z, full) {
       var c = new T3.Group(); c.position.z = z; seat.add(c);
       add(bend(rbox(.125, .95, .466, .058), function (o) { var k = ss(.10, .475, o.y), kz = o.z / .233; o.z *= 1 - .13 * k * k; o.x += .035 * kz * kz * (o.x < 0 ? 1 : .2); }), cloth, .0655, -.215, 0, c);   // back cushion, top at y = .26
@@ -312,7 +346,14 @@
       var rec = add(slab(.315, .150, .004, .026, .0015), mat({ col: '#766a60', det: SP, scale: 10, amt: .1, spec: .2, rough: .8, pre: 'float ry=p.y-' + f(TY) + '; ao*=.55+.45*smoothstep(.135,.09,ry); ao*=.6+.4*smoothstep(0.,.06,ry);' }), -.0075, .064, 0, c); rec.rotation.y = -PI / 2;                                // where the tray stows
       var lat = add(slab(.05, .014, .012, .006, .003), shellM, -.014, .124, 0, c); lat.rotation.y = -PI / 2;                                  // its latch
       // pocket and safety card, above
-      var cd = add(new T3.PlaneGeometry(.098, .098), mat({ map: card(), col: '#fff', side: T3.DoubleSide, spec: .15 }), -.0105, .209, .045, c); cd.rotation.set(0, -PI / 2, 0); cd.rotateZ(-.07);
+      function tuck(w, h, o, x, y, z, lean, flop, twist) {
+        o.side = T3.DoubleSide; o.col = '#fff'; o.spec = .12; o.pre = paper(w, h);
+        var m = add(sheet(w, h, flop, twist), mat(o), x, y, z, c), d; m.rotation.set(0, -PI / 2, 0); m.rotateZ(lean);
+        d = add(new T3.PlaneGeometry(w * 1.12, h * 1.10), fx({ frag: 'vec2 e=abs(vU-.5)*2.; float a=(1.-smoothstep(.74,1.,e.x))*(1.-smoothstep(.76,1.,e.y))*.5; gl_FragColor=vec4(0.,0.,0.,a);' }), x + .0008, y - .002, z + .003, c); d.rotation.copy(m.rotation); return m;
+      }
+      tuck(.125, .146, { map: magazine() }, -.0088, .196, -.052, -.055, .004, -.006);
+      guide = tuck(.108, .119, { map: guideT }, -.0112, .2165, -.002, .085, .007, .007); paintGuide(null);
+      tuck(.094, .098, { map: card() }, -.0138, .2005, .078, -.12, .005, -.006);
       var pk = add(bend(slab(.285, .086, .022, .026, .009), function (o) { if (o.z > 0) o.z += .010 * cos(o.x / .285 * PI) * ss(-.04, .04, o.y); }), lea, -.014, .176, 0, c); pk.rotation.y = -PI / 2;
     }
     chair(0, true); chair(-.5, false);
@@ -395,6 +436,7 @@
       update: function (s, env) {
         s = s || {}; env = env || {}; var dt = cl(num(env.dt, 0), 0, .1), time = num(env.time, 0), red = !!env.reduced, L = env.light || DEF;
         var sky = L.sky || DEF.sky, sun = L.sun || DEF.sun, sd = L.sunDir || DEF.sunDir, amt = cl(num(L.sunAmt, 0), 0, 1), sh = cl(num(s.shade, 0), 0, 1), dusk = cl(num(s.sun, 0), 0, 1);
+        if ((env.song || null) !== guideFor) paintGuide(env.song || null);
         U.uTime.value = red ? 0 : time % 1000;
         // window light; a floor and a roof, so that any sky leaves a readable, cozy cabin
         var lum = sky.r * .3 + sky.g * .59 + sky.b * .11, k = lum > .85 ? .85 / lum : 1; U.uSky.value.copy(sky).multiplyScalar(k * 1.05);
@@ -419,6 +461,7 @@
         if (on && (seeked || (red ? abs(rain - rainDrawn) > .02 : time - rainAt > .030 || time < rainAt))) { paintRain(s, time, red); rainAt = time; rainDrawn = rain; }
         shaft.visible = amt > .02; seeked = false;
       },
+      songShown: function () { guide.updateWorldMatrix(true, false); var q = new V3(-.054, .0595, 0).applyMatrix4(guide.matrixWorld).project(view.camera); return abs(q.x) < 1 && abs(q.y) < 1; },
       event: function (n) { if (n === 'touchdown') jolt = 1; else if (n === 'gear') jolt = .25; },
       seek: function () { seeked = true; jolt = 0; sx = sv = 0; }
     };

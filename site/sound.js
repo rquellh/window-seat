@@ -1,4 +1,4 @@
-/* Window Seat: a generative lofi score whose arrangement is the flight. Plain Web Audio; only the captain is a recording. See CONTRACT.md. */
+/* Window Seat: recorded lofi (music.js) and a synthesised aeroplane, mixed by the flight. If the recordings cannot load, a generated score plays. Plain Web Audio. */
 (function () {
   'use strict';
   var WS = window.WS = window.WS || {};
@@ -62,6 +62,7 @@
   function clean(s) {                    // a flight state with every field we use present and sane
     s = s || {};
     var ph = PHASES.indexOf(s.phase) < 0 ? 'boarding' : s.phase, o = { phase: ph, i: PHASES.indexOf(ph) };
+    o.t = Math.max(0, num(s.t, 0)); o.sky = num(s.sky, -1e6);
     o.k = clamp(num(s.k, 0), 0, 1); o.alt = Math.max(0, num(s.alt, 0));
     ['speed', 'engine', 'rain', 'sun', 'music', 'cloud', 'turb', 'shade'].forEach(function (n) { o[n] = clamp(num(s[n], n === 'music' ? .3 : n === 'engine' ? .12 : 0), 0, 1); });
     return o;
@@ -165,6 +166,30 @@
     var cabinGate = gain(1, cabinLevel), hush = gain(1, cabinGate), wall2 = filt('lowpass', 14000, .5, hush), wall = filt('lowpass', 14000, .5, wall2);
     var inside = gain(1, cabinLevel);
 
+    // the recorded radio: wow in turbulence, thin on the ground, muffled in the cloud, wide open above it
+    var radio = opts.music || null, trkG = gain(.7, shadeLP), trkLP = filt('lowpass', 6500, .5, trkG), trkHP = filt('highpass', 60, .6, trkLP);
+    var trkIn = delay(.03, trkHP), trkWow = lfo(.6, 0, trkIn.delayTime), cur = null;
+    function spot() { return WS.music.where(st.t, st.sky); }
+    function recorded() { return !!radio && radio.get(spot().i) !== false; }   // false = would not load; the generated score steps in
+    function trackStop(t, tc) {
+      if (!cur) return;
+      var c = cur; cur = null;
+      c.g.gain.cancelScheduledValues(t); c.g.gain.setTargetAtTime(0, t, tc);
+      c.s.onended = function () { drop_([c.s, c.g]); }; c.s.stop(t + tc * 6);
+    }
+    function trackPlay(i, buf, t, off, tc) {
+      var s = ctx.createBufferSource(), g = gain(0, trkIn);
+      trackStop(t, Math.max(tc, .02)); s.buffer = buf; s.connect(g);
+      g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(radio.list[i].gain, t, tc); s.start(t, off); cur = { i: i, s: s, g: g };
+    }
+    function radioPump() {
+      if (!radio || done) return;
+      var p = spot(), now = ctx.currentTime, b;
+      b = radio.get(p.i); if (p.i === 0 || p.off > radio.list[p.i].dur - 45) radio.get((p.i + 1) % radio.list.length);
+      if (cur && cur.i === p.i) return;
+      if (b && now > dropAt + 1) trackPlay(p.i, b, now + .04, p.off + .04, p.off < 1 ? .05 : .5);
+    }
+
     // tape: saturation > wow and flutter > tone
     var tapeTone = filt('lowpass', 7000, .5, mOut), tapeShelf = filt('highshelf', 3500, .7, tapeTone, 4), tapeWarm = filt('peaking', 290, .7, tapeShelf, 0);
     var tape = delay(.026, tapeWarm);
@@ -260,6 +285,9 @@
     var windG = gain(0, wall), windLP = filt('lowpass', 5200, .4, windG); pinkL.connect(filt('highpass', 1300, .5, windLP));
     var rumG = gain(0, wall), rumWob = gain(1, rumG), rumLP = filt('lowpass', 85, .8, rumWob); pinkL.connect(rumLP); lfo(3.1, .25, rumWob.gain); lfo(1.3, .25, rumWob.gain);
     // turbine: a hum that settles on D at cruise, and a fan whine far above it
+    // the cabin itself: the broad rush of air and engines that a jet is full of, loudest where small speakers can play it
+    var bedG = gain(0, wall), bedMod = gain(1, bedG), bedLP = filt('lowpass', 1500, .4, bedMod); lfo(.07, .07, bedMod.gain); lfo(.19, .04, bedMod.gain);
+    pinkL.connect(filt('highpass', 75, .6, filt('peaking', 380, .6, bedLP, 5)));
     var humG = gain(0, wall), hums = [.5, 1, 1.5].map(function (r, i) { var o = ctx.createOscillator(); o.type = 'sine'; o.detune.value = [0, 4, -5][i]; o.connect(gain([1, .5, .22][i], humG)); o.start(); return { o: o, r: r }; });
     var whineG = gain(0, filt('lowpass', 3500, .5, wall)), whines = [4, 4.03, 6.02].map(function (r, i) { var o = ctx.createOscillator(); o.type = 'triangle'; o.connect(gain([1, .8, .35][i], whineG)); o.start(); return { o: o, r: r }; });
 
@@ -463,6 +491,7 @@
 
     // ---------------------------------------------------------------- one step
     function doStep(s) {
+      if (recorded()) return;
       var bar = s >> 4, k = s % 16, B = ensureBar(bar), S = B.sec, t = time(s) + (s ? rr(-.003, .004) : 0), talk = talking(t), M = B.mode;
       if (mode === 'cloud') {            // only a heart, slow
         if (k === 0 || k === 8) thud(t, .5 + .4 * st.k); if (k === 1 || k === 9) thud(t + .1, .3 + .2 * st.k);
@@ -535,10 +564,16 @@
       cabinGate.gain.setTargetAtTime(1, T + .1, 1.6);
       mode = 'full'; form = 0; restart(T); damp(T - .05);
       pump_.gain.cancelScheduledValues(t); pump_.gain.setTargetAtTime(1, t, .05);
+      if (radio) {                       // Blue Skies: its beat comes in exactly here
+        var hit = radio.get(1);
+        if (hit) trackPlay(1, hit, T - .02, WS.music.beat - .02, .001);
+      }
       // sunlight: root far below, wide warm pads, a bloom of air
+      if (!radio || radio.get(1) === false) {
       sub(T, .15, 1.3); bass(38, T, BEAT * 3, .75);
       [50, 57, 64].forEach(function (m, i) { ep(m, T + .012 + i * .03, BEAT * 3.6, .62, rhodes, { tau: 2.4 }); });
       pad([57, 61, 66, 69, 76], T, BEAT * 7, .02);
+      }
       if (room(0)) [-.8, .8].forEach(function (p) { burst(T, 2.6, .05, 'highpass', 5000, .4, hallIn, .01, p); burst(T, 2, .035, 'highpass', 6500, .4, melody, .006, p); });
     }
 
@@ -611,14 +646,15 @@
     var done = false;
     function finale() {
       if (done) return;
-      done = true;
       var t = ctx.currentTime + .12;
+      if (cur) { trackStop(t, .6); t += 1.6; }
+      done = true;
       damp(t); mode = 'done';
       [38, 45, 50, 57, 61, 64, 66, 69, 74].forEach(function (m, i) { ep(m, t + i * .075 + i * i * .005, 8.6, .74 - i * .03, rhodes, { rel: .5, tau: 4.2 }); });
       bass(38, t, 4.5, .8); sub(t, .1, 2.2); pad([57, 61, 64, 69], t, 5.5, .024);
       lead('bell', 74, t + .85, .75, 4, true); lead('bell', 86, t + 1.5, .22, 4, true);
       chime(t + 2.3); say('arrive', t + 3.7);
-      [rainG, murG, ventG, roarG, bodyG, windG, rumG, humG, whineG].forEach(function (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t + 1, 2); });
+      [rainG, murG, ventG, roarG, bodyG, windG, rumG, bedG, humG, whineG].forEach(function (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t + 1, 2); });
       dust.gain.setTargetAtTime(0, t + 3, 2);
       endG.gain.setValueAtTime(1, t + 7.2); endG.gain.linearRampToValueAtTime(.32, t + 9.4); endG.gain.linearRampToValueAtTime(0, t + 11.5);
     }
@@ -639,29 +675,32 @@
       if (i === 4) m = 1;
       var open = full ? smooth((m - .3) / .4) : 0;
       p(fullG.gain, open * mix(.7, 1.12, m), full && i === 4 ? .12 : .5); p(spkG.gain, (1 - open) * Math.pow(clamp(m / .3, 0, 1), 1.2) * .36, .25);
-      p(hallIn.gain, open, .15); p(dust.gain, mix(.03, .2, open) * (i === 3 ? .3 : 1), .3);
+      p(hallIn.gain, open, .15); p(dust.gain, (recorded() ? .3 : 1) * mix(.03, .2, open) * (i === 3 ? .3 : 1), .3);
       p(shadeLP.frequency, mix(15000, 2100, Math.pow(sh, .6)), .18);
       var mellow = full ? clamp((st.sun - .1) / .9, 0, 1) : .2;
       p(rhTone.frequency, mix(4600, 3000, mellow), 1.5); p(tapeTone.frequency, mix(13000, 7200, mellow), 1.5); p(tapeWarm.gain, mix(-3, -.5, mellow), 2);
       p(drumOut.gain, full ? mix(1.15, .8, mellow) : .85, 1); p(bassOut.gain, full ? mix(1.3, 1, mellow) : .9, .5);
       // tape
+      p(trkG.gain, [.8, .8, mix(.8, .65, st.k), 1.1, 1, 1, 1, 1, 1, 1, .9][i], i === 4 ? .02 : .5); p(trkHP.frequency, full ? 20 : 60, i === 4 ? .02 : .5);
+      p(trkLP.frequency, full ? mix(18000, 11000, mellow) : i === 3 ? mix(1200, 2600, st.k) : 6500, i === 4 ? .02 : .6); p(trkWow.gain, .002 * st.turb * (full ? 1 : 0), .5);
       var tb = i === 3 ? st.turb * .5 : st.turb;
       p(wow1.gain, .00075 + .0075 * tb, .5); p(wow2.gain, .0002 + .0036 * tb, .5); p(flut.gain, .000035 + .0002 * tb, .4);
       // the aeroplane. Above the clouds it is mostly a memory of itself.
       var air = st.alt > 0, q = full ? (i === 4 ? .28 : .34) : 1, gnd = !air && i !== 9 ? 1 : 0;
       p(roarLP.frequency, 150 + 1450 * Math.pow(e, 1.7) * mix(1, q, .6)); p(roarG.gain, (.05 + (i === 3 ? .6 : 1.5) * Math.pow(e, 2)) * q);
       p(bodyG.gain, (.1 + (i === 3 ? .3 : .75) * e * e) * (full ? .45 : 1));
+      p(bedG.gain, [.3, .42, .2, .12, .4, .4, .4, .4, .4, .42, .42][i] * mix(.8, 1.15, e), .6);
       p(bodyBP.frequency, 90 + 110 * e);
       var hf = 146.83 * Math.pow(2, (e - .42) * 1.5); hums.forEach(function (h) { p(h.o.frequency, hf * h.r, .4); }); whines.forEach(function (h) { p(h.o.frequency, hf * h.r, .4); });
       p(humG.gain, (full ? .02 : .016 + .03 * e) * (1 + .6 * sh), .5); p(whineG.gain, (full ? .0012 : .0006) + (full ? .002 : .02) * Math.pow(e, 2.2), .4);
       p(windG.gain, .012 * st.speed + (i === 3 ? .16 : .05) * st.cloud + (i === 9 ? .03 : 0), .4); p(windLP.frequency, 3800 + 2600 * st.cloud, .5);
       p(rumG.gain, gnd * (st.speed > .005 ? .12 + 2.2 * st.speed : 0) * (i === 10 ? .55 : 1) + .9 * st.turb * (i === 3 ? .6 : 1) + (full ? .1 : 0), gnd ? .15 : .07);
-      p(rainG.gain, .62 * st.rain * (i < 3 ? 1 : .6), .4); p(murG.gain, [.8, .6, .12, 0, .06, .14, .22, .14, .2, .12, .5][i], .8); p(ventG.gain, [.055, .055, .04, .01, .014, .014, .014, .014, .016, .016, .04][i], .6);
+      p(rainG.gain, .62 * st.rain * (i < 3 ? 1 : .6), .4); p(murG.gain, [.8, .6, .12, 0, .06, .14, .22, .14, .2, .12, .5][i], .8); p(ventG.gain, [.07, .07, .05, .03, .06, .06, .06, .06, .06, .06, .06][i], .6);
       p(wall.frequency, mix(14000, 240, Math.pow(sh, .4)), .18); p(wall2.frequency, mix(14000, 420, Math.pow(sh, .4)), .18);
       if (airborneBefore === false && air && i === 2) bump(t + .01, 1.2);
       airborneBefore = air;
       // the held chord
-      if (i === 3 && t > dropAt + 3) {
+      if (i === 3 && t > dropAt + 3 && !recorded()) {
         droneStart();
         p(droneOut.gain, .008 + .014 * smooth(st.k / .4) + .012 * st.k, .5); p(droneLP.frequency, 220 * Math.pow(2, 3.1 * Math.pow(st.k, 1.4)), .4); p(droneHi.gain, smooth((st.k - .35) / .65), .5);
       } else if (drone) { p(droneOut.gain, 0, .12); droneStop(t + 1); }
@@ -687,10 +726,10 @@
       mode = m; bars = {}; sec = null; if (m === 'full') form = 1;
     }
     function reset(s, T) {               // everything from scratch at time T; the caller has faded out
-      kill(ctx.currentTime, true); ringing = []; talkEnd = -1; dropAt = touchAt = -9; waitDrop = -1; done = false; droneStop(ctx.currentTime); airborneBefore = null;
+      kill(ctx.currentTime, true); trackStop(ctx.currentTime, .01); ringing = []; talkEnd = -1; dropAt = touchAt = -9; waitDrop = -1; done = false; droneStop(ctx.currentTime); airborneBefore = null;
       var t = ctx.currentTime;
       [[musGate, 1], [cabinGate, 1], [hush, 1], [duck, 1], [endG, 1], [pump_, 1], [duckEq, 0]].forEach(function (x) { x[0].gain.cancelScheduledValues(t); x[0].gain.setValueAtTime(x[1], t); });
-      [rainG, murG, ventG, roarG, bodyG, windG, rumG, humG, whineG, dust].forEach(function (g) { g.gain.cancelScheduledValues(t); });
+      [rainG, murG, ventG, roarG, bodyG, windG, rumG, bedG, humG, whineG, dust].forEach(function (g) { g.gain.cancelScheduledValues(t); });
       st = clean(s); mode = modeFor(st); form = st.phase === 'climb' ? 0 : 1; restart(T); apply(true, t); nextIce = nextBump = T;
     }
     function event(name) {
@@ -719,6 +758,7 @@
       var now = ctx.currentTime, lim = now + horizon;
       ringing = ringing.filter(function (r) { return r.end > now; });
       if (done) return;
+      radioPump();
       while (time(nextStep) < now - .01) nextStep++;         // fell behind (throttled tab): skip, never bunch up
       while (time(nextStep) < lim) doStep(nextStep++);
       var ground = (st.i < 3 || st.i === 10) && st.alt <= 0 && st.speed > .004, rough = st.i !== 3 ? st.turb : st.turb * .6;
@@ -738,7 +778,7 @@
     mode = modeFor(st); form = st.phase === 'climb' ? 0 : 1; apply(true);
     return {
       ctx: ctx, pump: pump, update: update, event: event, reset: reset, finale: finale, beatNow: beatNow, stats: stats, fade: fade, setVoice: setVoice,
-      live: function () { return reg.length; }, t0: function () { return t0; }, probe: { music: musGate, cabin: cabinLevel },
+      live: function () { return reg.length; }, playing: function () { return cur && radio.list[cur.i]; }, t0: function () { return t0; }, probe: { music: musGate, cabin: cabinLevel },
       setLevels: function (L) {          // .8 is nominal
         var t = ctx.currentTime;
         musicLevel.gain.setTargetAtTime(Math.pow(L.music / .8, 1.6), t, .06); cabinLevel.gain.setTargetAtTime(Math.pow(L.cabin / .8, 1.6), t, .06);
@@ -766,6 +806,22 @@
         }).then(function (b) { eng.setVoice(b); }).catch(function () {});
       } catch (e) {}
     }
+    var bufs = {};                       // decoded tracks: undefined, null while loading, false if it failed
+    function track(i) {
+      if (bufs[i] !== undefined) return bufs[i];
+      for (var k in bufs) if (+k !== i && +k !== i - 1 && !(i < 2 && +k < 2) && bufs[k]) delete bufs[k];   // they are large: keep two
+      bufs[i] = null;
+      fetched(i).then(function (ab) {
+        return new Promise(function (ok, no) { var q = ctx.decodeAudioData(ab, ok, no); if (q && q.then) q.then(ok, no); });
+      }).then(function (b) { bufs[i] = b; }, function () { bufs[i] = false; });
+      return null;
+    }
+    function fetched(i) {
+      var p = early[i]; early[i] = null;
+      return p || fetch(WS.music.list[i].file).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); });
+    }
+    var early = [];
+    if (WS.music) [0, 1].forEach(function (i) { var p = fetched(i); p.catch(function () {}); early[i] = p; });
     function beat() {
       if (!eng) return 0;
       var l = clamp(num(ctx.outputLatency, num(ctx.baseLatency, 0)), 0, .4);
@@ -792,7 +848,7 @@
         if (!AC) return Promise.resolve();
         try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return Promise.resolve(); } }
         return starting = wake().then(function () {
-          eng = Engine(ctx, { state: state }); eng.setLevels(levels); loadVoice();
+          eng = Engine(ctx, { state: state, music: WS.music && { list: WS.music.list, get: track } }); eng.setLevels(levels); loadVoice();
           if (paused) { paused = false; pause(); }
           tick(); timer = setInterval(tick, 25);
           document.addEventListener('visibilitychange', tick);
@@ -809,6 +865,7 @@
         if (ctx.state === 'running') fadeTo(0, .018);
         clearTimeout(seekT); seekT = setTimeout(doSeek, 110);
       }),
+      playing: safe(function () { return eng && eng.playing(); }, null),
       finish: safe(function () { if (eng && !seekT) eng.finale(); }),
       setLevels: safe(function (L) {
         for (var k in levels) if (L && L[k] != null) levels[k] = clamp(num(L[k], levels[k]), 0, 1);

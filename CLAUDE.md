@@ -3,13 +3,14 @@
 Plain browser JavaScript, no build step. `site/` is everything that ships; `README.md` covers running and testing.
 
 ## Files
-- `site/index.html`: boarding pass, controls, main loop
+- `site/index.html`: start card, controls, main loop
 - `site/flight.js`: the timeline, a pure function of time (preview 180 s, full 2700 s), and its events
 - `site/view.js`: the shared camera
 - `site/outside.js`: sky, clouds, ground, wing
-- `site/cabin.js`: interior, shade, rain on the window
+- `site/cabin.js`: interior, shade, rain on the window, the seat-pocket cards (the music one shows the current song)
 - `site/scene.js`: combines outside and cabin; falls back to `scene2d.js` if WebGL fails
-- `site/sound.js`: generative lofi and cabin sound (Web Audio); `site/voice.js` and `voice.wav`: the captain
+- `site/sound.js`: cabin sound and mixing (Web Audio), plus a generated score that plays only if the recordings fail
+- `site/music.js` and `site/music/`: the recorded playlist, its timing and credits; `site/voice.js` and `voice.wav`: the captain
 
 ## Coordinates
 Metres, eye at origin, +X forward (nose), +Y up, +Z right, out of the window. Image left = forward, so scenery slides
@@ -26,14 +27,17 @@ forward (left) end drops. Positive bank = right wing down, more ground shows.
 - Scripts are IIFEs on `window.WS`. three.js r160 global, no addons. NoToneMapping and sRGB output; shaders drawn to
   screen end with `#include <colorspace_fragment>`.
 - Any moment must look right when jumped to directly, since the flight can be scrubbed.
-- Must run as a Claude artifact: no outside requests except scripts from cdnjs/jsdelivr/unpkg and Google Fonts; no eval;
-  no dialogs. Keep playing in a hidden tab (timing comes from a Worker).
+- Keep playing in a hidden tab (timing comes from a Worker).
 - Aim for under about 12 ms a frame at 1280x800, dpr 2, on an Apple laptop. Reduced motion: no shake, flash or streaks.
 - `test/*.mjs` strip the outer `{ }` block of index.html's main script to reach its variables; keep that block's shape.
+
+## Music
+Many artists, similar vibe. Only CC0 or CC BY tracks, credited through `music.js`. MP3.
+Track 1's beat lands on the breakthrough. `node test/sound.mjs` measures loudness: cabin about 3 dB or more under the
+music once above the clouds.
 
 ## Look
 Painted, animated-film feel with real depth. The raindrops on the window are a favourite: keep them.
 
-## Publishing
-Live, private artifact: slug `a9d36475-4512-46e0-91ad-8e28c1400728`, https://claude.ai/artifact/MyJoFmQi6xXFETvxbA3xET.
-Publish the files in `site/` at the artifact's top level (`site/index.html` is served as `index.html`).
+## Running
+Runs locally on the Mac mini at http://localhost:8000 (command in `README.md`). Do not publish to the old Claude artifact.

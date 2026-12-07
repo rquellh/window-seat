@@ -9,7 +9,7 @@ const tb=(await (await fetch('http://127.0.0.1:9373/json')).json()).find(x=>x.ty
 const ws=new WebSocket(tb.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
 let n=0,P={};const C=(method,params={})=>new Promise(r=>{P[++n]=r;ws.send(JSON.stringify({id:n,method,params}))});
 ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)P[m.id](m.result||m.error);else if(m.method=='Runtime.exceptionThrown'||m.method=='Runtime.consoleAPICalled')console.log('EXC',JSON.stringify(m.params).slice(0,500))};
-await C('Runtime.enable');await C('Page.enable');
+await C('Runtime.enable');await C('Page.enable');await C('Network.enable');await C('Network.setCacheDisabled',{cacheDisabled:true});
 const ev=async x=>{const r=await C('Runtime.evaluate',{expression:x,returnByValue:true,awaitPromise:true});return r.result?.value??JSON.stringify(r).slice(0,200)};
 const size=(w,h)=>C('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});
 const shot=async f=>fs.writeFileSync(D+f+'.jpg',Buffer.from((await C('Page.captureScreenshot',{format:'jpeg',quality:85})).data,'base64'));
@@ -17,7 +17,6 @@ const click=async(x,y)=>{for(const type of['mouseMoved','mousePressed','mouseRel
 const until=async v=>{while(+(await ev('t'))<v)await S(60)};
 await size(390,844);await C('Page.navigate',{url:'http://127.0.0.1:8773/test-page.html'});await S(2500);await shot('gate390');
 await size(1280,800);await S(1200);await shot('gate');
-await ev('document.getElementById("task").value="Finish the garden plan";0');
 const b=JSON.parse(await ev('JSON.stringify(document.getElementById("board").getBoundingClientRect())'));await click(b.x+30,b.y+20);
 for(const v of[9,33,57.2,61]){await until(v);await shot('t'+v)}
 console.log('fps',await ev('new Promise(r=>{let k=0,q=performance.now();(function f(){k++;performance.now()-q>2000?r(k/2):requestAnimationFrame(f)})()})'));
