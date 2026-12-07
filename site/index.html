@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Window Seat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
+<style>
+/* VOICE  quiet, kind, unhurried
+   IDEA   a boarding pass is a promise to work on one thing until you land
+   PICTURE the window, the wing, the weather
+   COLOUR dim cabin, gold light, pale blue ticket stock
+   TYPE   Barlow, after the lettering on American plates, signs and planes
+   LAYOUT window right, pass on the cabin wall, one row of controls */
+:root { color-scheme: dark; --ink: #17324a; --paper: #e6eff3; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #1b1a20; }
+body { font: 400 16px/1.4 Barlow, "Helvetica Neue", Arial, sans-serif; color: #f7ecdc; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+h1 { position: fixed; left: clamp(16px, 3vw, 40px); top: clamp(12px, 2.6vh, 26px); margin: 0; font-size: 28px; line-height: 1.1; font-weight: 600; text-shadow: 0 1px 8px #0008; pointer-events: none; transition: opacity 1.2s; }
+#pass { position: fixed; left: clamp(16px, 3vw, 40px); top: 50%; width: 300px; translate: 0 -54%; color: var(--ink); background: var(--paper); border-radius: 12px; box-shadow: 0 10px 34px #0007; transition: opacity .8s, transform .9s cubic-bezier(.5, 0, .2, 1), visibility 0s; max-height: calc(100% - 84px); overflow: auto; }
+#pass.away { opacity: 0; transform: translateX(-30px); visibility: hidden; transition-delay: 0s, 0s, .9s; }
+#pass header { display: flex; justify-content: space-between; padding: 10px 18px; background: #24597d; color: #fff; font-weight: 500; }
+.route { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px 0; }
+.route b { display: block; font: 600 46px/1 "Barlow Semi Condensed", Barlow, sans-serif; letter-spacing: -.01em; }
+.route div:last-child { text-align: right; }
+.route svg { width: 60px; flex: none; }
+.facts { display: flex; justify-content: space-between; margin: 10px 18px 0; padding: 8px 0 0; border-top: 1px solid #17324a30; font-size: 14px; }
+.facts b { display: block; font-size: 18px; font-weight: 600; }
+.tear { margin-top: 12px; padding: 14px 18px 18px; border-top: 2px dashed #17324a55; position: relative; }
+.tear label.q { font-weight: 500; }
+#task { display: block; width: 100%; margin: 6px 0 12px; padding: 9px 11px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #17324a70; border-radius: 6px; }
+#task::placeholder { color: #5b7184; }
+fieldset { border: 0; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+fieldset label { display: grid; place-items: center; min-height: 44px; border: 1px solid #17324a70; border-radius: 6px; cursor: pointer; font-weight: 500; }
+fieldset input { position: absolute; opacity: 0; width: 1px; }
+fieldset label:has(:checked) { background: #24597d; color: #fff; border-color: #24597d; }
+fieldset label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; cursor: pointer; color: #2a1503; background: #f2a65a; }
+button:hover { background: #ffbd78; }
+#board { width: 100%; }
+#done { margin: 0 0 14px; }
+#done b { display: block; font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; margin-top: 2px; }
+.stamp { position: absolute; right: 12px; top: -34px; padding: 6px 10px; border: 3px solid #b8402f; color: #b8402f; border-radius: 6px; font-weight: 600; font-size: 17px; line-height: 1.1; rotate: -9deg; text-align: center; background: #e6eff3d0; animation: stamp .35s ease-in both; }
+@keyframes stamp { from { opacity: 0; scale: 1.7; } }
+[hidden] { display: none !important; }
+#stub { position: fixed; left: clamp(16px, 3vw, 40px); top: clamp(48px, 8.4vh, 66px); max-width: min(270px, 60vw); margin: 0; overflow-wrap: anywhere; text-shadow: 0 1px 8px #000a; pointer-events: none; transition: opacity 1.2s; }
+#cap { position: fixed; left: 50%; bottom: 84px; translate: -50% 0; width: max-content; max-width: min(540px, calc(100% - 32px)); margin: 0; padding: 8px 16px; border-radius: 8px; background: #15141ad9; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .5s; pointer-events: none; }
+#cap.on { opacity: 1; }
+#bar { position: fixed; inset: auto 0 0; display: flex; align-items: center; gap: 4px clamp(12px, 2.4vw, 32px); padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(#15141a00, #15141ae0 45%); transition: opacity 1.2s; }
+#play { min-width: 104px; }
+#bar label { display: flex; align-items: center; gap: 10px; min-height: 44px; white-space: nowrap; }
+#bar .way { flex: 1; } #bar .way input { flex: 1; }
+input[type=range] { -webkit-appearance: none; appearance: none; background: none; height: 44px; margin: 0; width: 84px; cursor: pointer; }
+input::-webkit-slider-runnable-track { height: 2px; background: #f7ecdc88; }
+input::-moz-range-track { height: 2px; background: #f7ecdc88; }
+input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 50%; background: #f7ecdc; border: 0; }
+input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f7ecdc; border: 0; }
+:focus-visible { outline: 2px solid #f7ecdc; outline-offset: 3px; }
+#pass :focus-visible { outline-color: var(--ink); }
+.idle h1, .idle #stub, .idle #bar:not(:focus-within) { opacity: 0; }
+@media (max-width: 860px) {
+  #bar { flex-wrap: wrap; }
+  #bar .way { flex: 1 0 calc(100% - 150px); }
+  #bar label:not(.way) { flex: 1 0 26%; gap: 8px; } #bar label:not(.way) input { flex: 1; width: 0; }
+  #cap { bottom: 124px; }
+}
+@media (max-width: 640px) { #pass { left: 50%; translate: -50% 0; top: auto; bottom: 16px; width: min(330px, calc(100% - 32px)); } }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="The view from an airplane window seat at sunset. Drag on the window to lower the shade."></canvas>
+<h1>Window Seat</h1>
+<p id="stub" hidden></p>
+<p id="cap" aria-live="polite"></p>
+<section id="pass" aria-label="Boarding pass">
+  <header><span>Boarding pass</span><span>Seat 14F</span></header>
+  <div class="route"><div><b>ATL</b>Atlanta</div>
+    <svg viewBox="0 0 60 30" fill="none" stroke="#24597d" stroke-width="2" aria-hidden="true"><path d="M2 24Q30-4 58 24" stroke-dasharray="3 4"/><circle cx="2.5" cy="24" r="2.5" fill="#24597d" stroke="none"/><circle cx="57.5" cy="24" r="2.5" fill="#24597d" stroke="none"/></svg>
+    <div><b>SAV</b>Savannah</div></div>
+  <div class="facts"><span>Date<b id="date"></b></span><span>Departs<b>Sunset</b></span><span>Gate<b>B19</b></span></div>
+  <div class="tear">
+    <form id="form">
+      <label class="q" for="task">What will you work on?</label>
+      <input id="task" type="text" maxlength="80" autocomplete="off" placeholder="One thing, until you land">
+      <fieldset><label><input type="radio" name="plan" id="p3" value="preview" checked>3 min preview</label><label><input type="radio" name="plan" id="p45" value="full">45 min flight</label></fieldset>
+      <button id="board">Board</button>
+    </form>
+    <div id="after" hidden><div class="stamp">Arrived<br>Savannah</div><p id="done"></p><button id="again" type="button" style="width:100%">Fly again</button></div>
+  </div>
+</section>
+<div id="bar" hidden>
+  <button id="play" type="button">Pause</button>
+  <label class="way"><span>Atlanta</span><input id="way" type="range" min="0" max="1" step=".001" value="0" aria-label="Position along the flight"><span>Savannah</span></label>
+  <label>Shade<input id="shade" type="range" min="0" max="1" step=".01" value="0"></label>
+  <label>Music<input id="music" type="range" min="0" max="1" step=".01" value=".8"></label>
+  <label>Cabin<input id="cabin" type="range" min="0" max="1" step=".01" value=".7"></label>
+</div>
+<script src="flight.js"></script>
+<script src="voice.js"></script>
+<script src="sound.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="view.js"></script>
+<script src="outside.js"></script>
+<script src="cabin.js"></script>
+<script src="scene2d.js"></script>
+<script src="scene.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('c');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let kind = 'preview', flight = WS.createFlight(kind), mode = 'gate', t = 0, time = 0, last = performance.now(), next = 0, upd = 0, shade = 0, drag = null, idleT, capT;
+const scene = WS.createScene(cv);
+let sound = WS.createSound();
+$('date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+const state = () => Object.assign(flight.at(t), { shade });
+const resize = () => scene.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1), $('bar').hidden ? 64 : $('bar').offsetHeight);
+const levels = () => sound.setLevels({ music: +$('music').value, cabin: +$('cabin').value });
+function say(name) {
+  const c = WS.voice && WS.voice.clips && WS.voice.clips[name]; if (!c) return;
+  $('cap').textContent = c.text; $('cap').classList.add('on'); clearTimeout(capT); capT = setTimeout(hush, (c.dur + 1.5) * 1000);
+}
+const hush = () => { clearTimeout(capT); $('cap').classList.remove('on'); };
+function wake() {
+  document.body.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if (mode === 'fly') document.body.classList.add('idle'); }, 5000);
+}
+function setPlay() { $('play').textContent = mode === 'pause' ? 'Resume' : 'Pause'; wake(); }
+function seekTo(v) {
+  t = v; next = flight.events.findIndex(e => e.t > t); if (next < 0) next = flight.events.length;
+  hush(); const s = state(); scene.seek(s); sound.seek(s);
+}
+async function board(e) {
+  e.preventDefault(); if (mode !== 'gate') return;
+  mode = 'boarding'; kind = $('p45').checked ? 'full' : 'preview'; flight = WS.createFlight(kind); t = 0; next = 0; shade = 0; $('shade').value = 0;
+  try { await sound.start(state()); } catch (x) { mode = 'gate'; $('board').textContent = 'Sound could not start. Try again'; return; }
+  levels(); scene.seek(state()); last = performance.now(); mode = 'fly';
+  document.activeElement.blur(); $('pass').classList.add('away'); $('bar').hidden = false;
+  const job = $('task').value.trim(); $('stub').textContent = job ? 'Working on: ' + job : 'Drag the window to lower the shade'; $('stub').hidden = false;
+  resize(); setPlay();
+}
+function arrive() {
+  mode = 'landed'; sound.finish(); wake();
+  const job = $('task').value.trim(); $('done').textContent = job ? 'You worked on' : 'You made it to';
+  const b = document.createElement('b'); b.textContent = job || 'Savannah'; $('done').append(b);
+  $('form').hidden = true; $('after').hidden = false; $('stub').hidden = true; $('bar').hidden = true; resize();
+  setTimeout(() => $('pass').classList.remove('away'), 1800);
+}
+function toggle() {
+  if (mode === 'fly') { mode = 'pause'; sound.pause(); } else if (mode === 'pause') { mode = 'fly'; sound.resume(); last = performance.now(); }
+  setPlay();
+}
+$('form').onsubmit = board;
+$('again').onclick = () => { $('form').hidden = false; $('after').hidden = true; $('task').value = ''; sound.pause(); sound = WS.createSound(); t = 0; shade = 0; scene.seek(state()); mode = 'gate'; };
+$('play').onclick = toggle;
+$('way').oninput = e => { if (mode === 'fly' || mode === 'pause') seekTo(Math.min(e.target.value * flight.duration, flight.duration - 3)); };
+$('shade').oninput = e => { shade = +e.target.value; };
+$('music').oninput = $('cabin').oninput = levels;
+const inWin = e => { const r = scene.shadeRect(); return e.clientX > r.x && e.clientX < r.x + r.w && e.clientY > r.y && e.clientY < r.y + r.h; };
+cv.addEventListener('pointerdown', e => { if (inWin(e)) { drag = { y: e.clientY, s: shade }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} } });
+cv.addEventListener('pointermove', e => {
+  cv.style.cursor = inWin(e) ? 'ns-resize' : 'default';
+  if (drag) { shade = Math.min(1, Math.max(0, drag.s + (e.clientY - drag.y) / scene.shadeRect().h)); $('shade').value = shade; }
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; });
+addEventListener('keydown', e => { wake(); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle(); } });
+for (const ev of ['pointermove', 'pointerdown', 'focusin']) addEventListener(ev, wake);
+addEventListener('resize', resize);
+
+function tick() { // everything but the picture, so it also runs in a hidden tab
+  const now = performance.now(), dt = Math.min(2, Math.max(0, (now - last) / 1000)); last = now;
+  if (mode !== 'pause') time += dt;
+  if (mode === 'fly') {
+    t = Math.min(flight.duration, t + dt);
+    while (mode === 'fly' && next < flight.events.length && flight.events[next].t <= t) {
+      const n = flight.events[next++].name; scene.event(n); sound.event(n); say(n); if (n === 'arrive') arrive();
+    }
+    if ((upd += dt) > .1) { upd = 0; sound.update(state()); $('way').value = t / flight.duration; }
+  }
+  return mode === 'pause' ? 0 : dt;
+}
+function frame() {
+  const dt = tick();
+  scene.draw(state(), { time, dt: Math.min(dt, .1), beat: sound.beat(), reduced });
+  requestAnimationFrame(frame);
+}
+try { // worker timers are not throttled in background tabs
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)'], { type: 'text/javascript' })));
+  w.onmessage = () => { if (document.hidden && mode === 'fly') tick(); };
+} catch (e) {}
+resize(); scene.seek(state()); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
