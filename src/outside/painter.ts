@@ -23,6 +23,7 @@ import type { Quality } from './quality.ts';
 import { ANTIALIAS_FRAGMENT } from './shaders/antialias.ts';
 import { FULLSCREEN_VERTEX } from './shaders/common.ts';
 import { NOISE_MAP_FRAGMENT, NOISE_VOLUME_FRAGMENT, WEATHER_FRAGMENT } from './shaders/noise.ts';
+import { drawsInSoftware } from './software.ts';
 import type { Stage } from './stages.ts';
 import type { Uniforms } from './uniforms.ts';
 import type { BakeOptions } from './worlds/types.ts';
@@ -57,6 +58,9 @@ function resizeTarget(target: WebGLRenderTarget, { width, height }: PageSize, sc
   target.setSize(Math.max(8, Math.round(width * scale)), Math.max(8, Math.round(height * scale)));
 }
 
+/** The most pixels across a baked texture without a graphics chip, where a full-size one could take a minute. */
+const SOFTWARE_BAKE_SIZE = 512;
+
 export class Painter {
   /** The picture without the wing, for drops and reflections in the cabin. */
   readonly wingless = createTarget(true);
@@ -71,12 +75,14 @@ export class Painter {
   /** The smooth picture: the newest, then the one before, which is painted over next. */
   #pictures: [WebGLRenderTarget, WebGLRenderTarget] = [createTarget(), createTarget()];
   readonly #antialias: ShaderMaterial;
+  readonly #largestBake: number;
   #frame = 0;
   /** How many more frames start the picture afresh. */
   #fresh = 3;
 
   constructor(renderer: WebGLRenderer, uniforms: Uniforms) {
     this.#renderer = renderer;
+    this.#largestBake = drawsInSoftware(renderer) ? SOFTWARE_BAKE_SIZE : Infinity;
     this.#uniforms = uniforms;
     this.#screen.frustumCulled = false;
     this.#scene.add(this.#screen);
@@ -151,7 +157,8 @@ export class Painter {
 
   /** Draws a shader once, into a texture that repeats. */
   bake(fragmentShader: string, { size = 512, uniforms = {} }: BakeOptions = {}): WebGLRenderTarget {
-    const target = new WebGLRenderTarget(size, size, {
+    const across = Math.min(size, this.#largestBake);
+    const target = new WebGLRenderTarget(across, across, {
       type: HalfFloatType,
       depthBuffer: false,
       wrapS: RepeatWrapping,
