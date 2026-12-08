@@ -213,6 +213,7 @@ the unit tests of `src/flight.ts`.
 ```
 tests/
 ├── e2e/
+│   ├── change.test.ts         # Changing flights on the way
 │   ├── flight.test.ts         # Boarding (both screens), the breakthrough, landing and Fly again
 │   ├── routes.test.ts         # Every route can be chosen, boarded and flown (desktop)
 │   ├── shade.test.ts          # Drag the shade, with a mouse and with a finger

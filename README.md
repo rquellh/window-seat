@@ -55,15 +55,16 @@ There isn't much to do, which is the idea. But you can:
 
 - **Pull down the shade.** Drag on the window, as you would on a plane.
 - **Set the sound.** Tap an icon at the bottom for the music, the plane, the people, or the captain. With the captain all the way down, there are no announcements, and no captions either.
-- **See what's playing.** It's on the card in the seat pocket, or at the top of a phone's screen. Click it to visit the song's page.
+- **See what's playing.** Tap **Music**, or look at the card in the seat pocket on a wide screen. Click the song to visit its page.
 - **Skip ahead.** Drag the little plane along its line.
+- **Change flights.** Tap either city beside the little plane, pick another flight, and tap **Board**. Until you do, yours keeps going.
 - **Take a break.** The space bar pauses the flight.
 
 Leave it in another tab and it keeps flying. The controls fade away when you leave them alone.
 
 <p align="center">
   <img src="docs/images/departures.jpg" alt="The departures board at the gate, with the flights to Savannah, Tromsø and Juneau, beside a rainy window." width="32%">
-  <img src="docs/images/controls.jpg" alt="The controls in flight: a pause button, a little plane on its way from Oslo to Tromsø, and five icons, with the music's slider open." width="32%">
+  <img src="docs/images/controls.jpg" alt="The controls in flight: a pause button, a little plane on its way from Oslo to Tromsø, and five icons, with the music's slider open beside the name of the song." width="32%">
   <img src="docs/images/shade.jpg" alt="The window's shade pulled halfway down, with sunlit clouds below it." width="32%">
 </p>
 

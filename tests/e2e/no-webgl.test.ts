@@ -6,7 +6,7 @@ import { SONGS, URLS } from './vars.ts';
 // three.js logs that it has no WebGL before the site falls back
 test.use({ allowedErrors: [/^console error: THREE\.WebGLRenderer: .*WebGL context/] });
 
-test('without WebGL it flies in 2D, with the song named on screen', async ({
+test('without WebGL it flies in 2D, with the song named by the Music slider', async ({
   sitePage,
   isMobile,
 }) => {
@@ -37,7 +37,9 @@ test('without WebGL it flies in 2D, with the song named on screen', async ({
       .toMatchObject({ song: SONGS.GATE, score: 'recorded' });
   });
 
-  await test.step('There is no card to name the song, so the name is on screen', async () => {
+  await test.step('There is no card, but the Music control names the song', async () => {
+    await flightPage.musicIcon.click();
+    await expect(flightPage.song).toBeInViewport({ ratio: 1 });
     await expect(flightPage.song).toContainText(SONGS.GATE);
   });
 });

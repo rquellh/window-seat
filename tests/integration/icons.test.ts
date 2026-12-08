@@ -28,9 +28,9 @@ describe('an icon', () => {
 
   it('closes on Escape, which goes back to the icon', async () => {
     const { user } = await mountFlying();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    while (document.activeElement !== icon('Music')) {
+      await user.tab();
+    }
     await user.keyboard('{Enter}');
     expect(slider('Music')).toHaveFocus();
 

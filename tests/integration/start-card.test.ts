@@ -48,7 +48,7 @@ describe('choosing where to fly', () => {
     const { user, scene, frames } = mountPage();
 
     await user.click(route(/Tromsø/));
-    frames.advance(0.1);
+    frames.advance(2);
 
     expect(route(/Tromsø/)).toBeChecked();
     expect(route(/Savannah/)).not.toBeChecked();
@@ -61,12 +61,36 @@ describe('choosing where to fly', () => {
     const { user, scene, frames } = mountPage({ address: '?flight=full' });
 
     await user.click(route(/Tromsø/));
+    frames.advance(2);
     await pressBoard(user);
     frames.advance(0.1);
 
     expect(scene.drawn).toMatchObject({ route: 'tromso', kind: 'full' });
     expect(screen.getByText('Oslo')).toBeVisible();
     expect(screen.getByText('Tromsø')).toBeVisible();
+  });
+
+  it('waits for the view of a flight to load, the first time', async () => {
+    const { user, frames } = mountPage();
+
+    await user.click(route(/Tromsø/));
+    expect(screen.getByRole('button', { name: 'Board' })).toBeDisabled();
+    frames.advance(2);
+    expect(screen.getByRole('button', { name: 'Board' })).toBeEnabled();
+
+    await user.click(route(/Savannah/));
+    expect(screen.getByRole('button', { name: 'Board' })).toBeEnabled();
+  });
+
+  it('shows the last one chosen, if you change your mind while it loads', async () => {
+    const { user, scene, frames } = mountPage();
+
+    await user.click(route(/Tromsø/));
+    await user.click(route(/Juneau/));
+    frames.advance(2);
+
+    expect(scene.drawn.route).toBe('juneau');
+    expect(screen.getByRole('button', { name: 'Board' })).toBeEnabled();
   });
 
   it('starts with the flight the link asks for', () => {

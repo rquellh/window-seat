@@ -156,11 +156,12 @@ export interface Voice {
   clips: Partial<Record<EventName, Clip>>;
 }
 
-/** One announcement by the captain: where it is in the recording, in seconds, and its caption. */
+/** One announcement by the captain: where it is in the recording, in seconds, and its captions. */
 export interface Clip {
   from: number;
   dur: number;
-  text: string;
+  /** Each caption, and how many seconds in he says it. */
+  lines: Array<[at: number, text: string]>;
 }
 
 export interface Rect {

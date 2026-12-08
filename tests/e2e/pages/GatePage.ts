@@ -14,6 +14,7 @@ export class GatePage {
   readonly full: Locator;
   readonly board: Locator;
   readonly arrived: Locator;
+  readonly cover: Locator;
   readonly again: Locator;
 
   constructor(page: Page) {
@@ -29,11 +30,13 @@ export class GatePage {
     this.full = page.getByTestId('pass-full');
     this.board = page.getByTestId('pass-board');
     this.arrived = page.getByTestId('pass-arrived');
+    this.cover = page.getByTestId('cover');
     this.again = page.getByTestId('pass-again');
   }
 
   /** The scripts have run and the flight is waiting at the gate. */
   async waitForLoad(): Promise<void> {
+    await expect(this.cover).toBeHidden();
     await expect(this.board).toBeVisible();
     await this.page.waitForFunction(() => typeof window.flightReport === 'function');
     const mode = await this.page.evaluate(() => window.flightReport().mode);

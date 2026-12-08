@@ -10,15 +10,14 @@ import { SNOW_BOX } from './shaders/snow.ts';
 import type { TromsoUniforms } from './uniforms.ts';
 
 /** How strong the northern lights are. They swell and fade, slowly. */
-export function auroraAt({ wet, phase, k, t, sinceBreakthrough }: Moment): number {
+export function auroraAt({ wet, phase, k, t }: Moment): number {
   if (wet) {
     return 0;
   }
   const swell = 0.86 + 0.14 * Math.sin(t * 0.21 + 1.1) * Math.sin(t * 0.083);
-  const bloom = smoothstep(0.4, 4.4, sinceBreakthrough);
   const settle = 1 - 0.45 * (phase === 'rollout' ? smoothstep(0.1, 1, k) : 0);
   const low = phase === 'final' || phase === 'rollout' ? 0.9 : 1;
-  return bloom * swell * settle * low;
+  return swell * settle * low;
 }
 
 /** The teal glow at the top of the cloud, 0 to 1. */
@@ -53,13 +52,12 @@ function updateMoon(uniforms: TromsoUniforms, m: Moment, framing: Framing): void
   uniforms.uSunVis.value = wet ? 0 : 0.85;
   uniforms.uSunRadius.value = wet ? -1 : 0.62;
   uniforms.uSunStrength.value = wet ? 0.05 : 0.3;
-  uniforms.uStars.value = wet ? 0 : smoothstep(0, 2.5, sinceBreakthrough);
+  uniforms.uStars.value = wet ? 0 : 1;
   uniforms.uCirrus.value = wet ? 1 : 0;
 }
 
 function updateAurora(uniforms: TromsoUniforms, m: Moment): void {
   uniforms.uAurora.value = auroraAt(m);
-  uniforms.uUnfurl.value = smoothstep(0.2, 5.2, m.sinceBreakthrough);
   uniforms.uAuroraHeight.value = m.aloft ? 1 : 1.45;
   uniforms.uAuroraTurn.value = m.aloft ? 0 : -8;
 }

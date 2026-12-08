@@ -21,12 +21,15 @@ describe.each(RECORDED)("the captain's announcements on the way to %s", (route) 
   const events = createFlight('preview', route).events.map((e) => e.name);
 
   it.each(clips)(
-    '"%s" is inside the recording, has a caption, and has its moment in the flight',
+    '"%s" is inside the recording, has captions in order, and has its moment in the flight',
     (name, clip) => {
       expect(clip.from).toBeGreaterThanOrEqual(0);
       expect(clip.dur).toBeGreaterThan(0);
       expect(clip.from + clip.dur).toBeLessThanOrEqual(length);
-      expect(clip.text).toMatch(/\S/);
+      const times = clip.lines.map(([at]) => at);
+      expect(times[0]).toBe(0);
+      expect(times).toEqual([...new Set(times)].sort((a, b) => a - b));
+      expect(Math.max(...times)).toBeLessThan(clip.dur);
       expect(events).toContain(name);
     },
   );
