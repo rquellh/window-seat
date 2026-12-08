@@ -29,19 +29,24 @@ export class Captain {
   private readonly studio: Studio;
   private readonly mixer: Mixer;
   private readonly cabin: Cabin;
+  private readonly output: GainNode;
+  private volume = 1;
   /** Clicks and hiss. */
   private readonly speaker: GainNode;
   private readonly microphone: AudioNode;
   private voice: AudioBuffer | null = null;
   private voiceGain = 1;
 
-  constructor(studio: Studio, mixer: Mixer, cabin: Cabin) {
+  constructor(studio: Studio, mixer: Mixer, cabin: Cabin, to: AudioNode) {
     this.studio = studio;
     this.mixer = mixer;
     this.cabin = cabin;
-    this.speaker = studio.gain(1, cabin.inside);
+    this.output = studio.gain(1, to);
+    this.speaker = studio.gain(1, this.output);
     const level = studio.gain(0.72, this.speaker);
-    level.connect(studio.gain(0.16, cabin.reverb));
+    const reverb = studio.reverb(studio.samples.cabin);
+    reverb.connect(studio.gain(0.8, this.output));
+    level.connect(studio.gain(0.16, studio.filter('highpass', 250, 0.6, reverb)));
     const low = studio.filter('lowpass', 2900, 0.9, level);
     const high = studio.filter('highpass', 420, 0.8, low);
     const grit = studio.shaper((x) => (Math.tanh(1.9 * x) / Math.tanh(1.9)) * 0.6, high, '2x');
@@ -54,6 +59,12 @@ export class Captain {
     this.microphone = studio.filter('highpass', 380, 0.7, lowIn);
   }
 
+  /** At 0 he is off: he says nothing, so the music need not make way. */
+  setVolume(volume: number): void {
+    this.volume = volume;
+    this.output.gain.setTargetAtTime(volume, this.studio.now, 0.06);
+  }
+
   setVoice(voice: AudioBuffer): void {
     this.voice = voice;
     this.voiceGain = loudnessGain(voice);
@@ -62,7 +73,7 @@ export class Captain {
   /** Makes an announcement, if its recording has loaded; after the last one, if he is still talking. */
   say(name: EventName, when: number): void {
     const clip = CLIPS[name];
-    if (!this.voice || !clip) {
+    if (!this.voice || !clip || this.volume === 0) {
       return;
     }
     const { studio, speaker } = this;

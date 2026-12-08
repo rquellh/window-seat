@@ -50,4 +50,27 @@ describe('captions', () => {
 
     expect(screen.getByText(WELCOME)).toBeVisible();
   });
+
+  it('go away when the Captain slider is all the way down', async () => {
+    const { user, frames } = await mountFlying();
+    frames.advance(6);
+    expect(screen.getByText(WELCOME)).toBeVisible();
+
+    await slideTo(user, slider('Captain'), 0);
+
+    frames.advance(1);
+    expect(screen.getByText(WELCOME)).not.toBeVisible();
+  });
+
+  it('show only while the Captain slider is up', async () => {
+    const { user, frames } = await mountFlying();
+    await slideTo(user, slider('Captain'), 0);
+    frames.advance(6);
+    expect(screen.queryByText(WELCOME)).not.toBeInTheDocument();
+
+    await slideTo(user, slider('Captain'), 0.1);
+    await slideTo(user, slider('Position along the flight'), 0);
+    frames.advance(6);
+    expect(screen.getByText(WELCOME)).toBeVisible();
+  });
 });

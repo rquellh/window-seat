@@ -67,6 +67,7 @@ class App {
   readonly #musicSlider = find<HTMLInputElement>('music');
   readonly #planeSlider = find<HTMLInputElement>('plane');
   readonly #peopleSlider = find<HTMLInputElement>('people');
+  readonly #captainSlider = find<HTMLInputElement>('captain');
   readonly #caption = find('cap');
   readonly #songName = find('song');
 
@@ -163,7 +164,8 @@ class App {
     this.#shadeSlider.addEventListener('input', () => {
       this.#shade = Number(this.#shadeSlider.value);
     });
-    for (const slider of [this.#musicSlider, this.#planeSlider, this.#peopleSlider]) {
+    const sliders = [this.#musicSlider, this.#planeSlider, this.#peopleSlider, this.#captainSlider];
+    for (const slider of sliders) {
       slider.addEventListener('input', () => this.#setLevels());
     }
   }
@@ -227,12 +229,20 @@ class App {
       music: Number(this.#musicSlider.value),
       plane: Number(this.#planeSlider.value),
       people: Number(this.#peopleSlider.value),
+      captain: Number(this.#captainSlider.value),
     });
+    if (this.#captainIsOff()) {
+      this.#hush();
+    }
+  }
+
+  #captainIsOff(): boolean {
+    return Number(this.#captainSlider.value) === 0;
   }
 
   #say(name: EventName): void {
     const clip = CLIPS[name];
-    if (!clip) {
+    if (!clip || this.#captainIsOff()) {
       return;
     }
     this.#caption.textContent = clip.text;

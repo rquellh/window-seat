@@ -120,7 +120,7 @@ screen.getByRole('region', { name: 'Flight from Atlanta to Savannah' }); // the 
 screen.getByRole('radio', { name: '45 min flight' });
 screen.getByRole('img', { name: /airplane window/ }); // the picture
 screen.getByRole('button', { name: 'Pause' }); // or Resume
-slider('Position along the flight'); // or Shade, Music, Plane, People
+slider('Position along the flight'); // or Shade, Music, Plane, People, Captain
 screen.getByText(/^Good evening, folks/); // a caption
 ```
 

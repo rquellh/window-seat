@@ -18,6 +18,7 @@ export class FlightPage {
   readonly music: Locator;
   readonly plane: Locator;
   readonly people: Locator;
+  readonly captain: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -31,6 +32,7 @@ export class FlightPage {
     this.music = page.getByTestId('controls-music');
     this.plane = page.getByTestId('controls-plane');
     this.people = page.getByTestId('controls-people');
+    this.captain = page.getByTestId('controls-captain');
   }
 
   /** In the air (or on the runway): boarded, with the controls out. */

@@ -28,11 +28,19 @@ test.beforeAll(async ({ browser, baseURL }) => {
   await openBlank(page, baseURL!);
   // the captain is only in the mix: music and cabin are compared without him
   [mix, music, cabin, people, fallback] = await Promise.all([
-    render(page, { seconds: 196, levels: { music: 0.8, plane: 0.8, people: 0.8 }, captain: true }),
-    render(page, { seconds: 120, levels: { music: 0.8, plane: 0, people: 0 } }),
-    render(page, { seconds: 120, levels: { music: 0, plane: 0.8, people: 0.8 } }),
-    render(page, { seconds: 120, levels: { music: 0, plane: 0, people: 0.8 } }),
-    render(page, { seconds: 84, levels: { music: 0.8, plane: 0, people: 0 }, recordings: false }),
+    render(page, {
+      seconds: 196,
+      levels: { music: 0.8, plane: 0.8, people: 0.8, captain: 0.8 },
+      captain: true,
+    }),
+    render(page, { seconds: 120, levels: { music: 0.8, plane: 0, people: 0, captain: 0.8 } }),
+    render(page, { seconds: 120, levels: { music: 0, plane: 0.8, people: 0.8, captain: 0.8 } }),
+    render(page, { seconds: 120, levels: { music: 0, plane: 0, people: 0.8, captain: 0.8 } }),
+    render(page, {
+      seconds: 84,
+      levels: { music: 0.8, plane: 0, people: 0, captain: 0.8 },
+      recordings: false,
+    }),
   ]);
   await page.close();
 });
@@ -99,7 +107,7 @@ for (const kind of FLIGHTS) {
         songs: [gate, slug(track)],
         from: top - 4,
         seconds: 8,
-        levels: { music: 0.8, plane: 0.8, people: 0.8 },
+        levels: { music: 0.8, plane: 0.8, people: 0.8, captain: 0.8 },
       });
       const cloud = sound.lufs(top - 2, top);
       const lull = sound.lufs(top + 0.5, top + 0.8);

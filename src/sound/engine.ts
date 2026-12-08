@@ -89,7 +89,7 @@ class Engine {
     this.band = new Band(studio, this.instruments, drums);
     this.band.restart(studio.now + 0.15, bandModeFor(this.state), firstSection(this.state));
     this.foley = new Foley(studio, this.cabin, studio.now + 0.15);
-    this.captain = new Captain(studio, this.mixer, this.cabin);
+    this.captain = new Captain(studio, this.mixer, this.cabin, this.master.cabin);
     this.follow(true);
   }
 
@@ -97,6 +97,7 @@ class Engine {
     const { now } = this.studio;
     this.master.music.gain.setTargetAtTime(volume(levels.music), now, 0.06);
     this.cabin.setVolumes(volume(levels.plane), volume(levels.people));
+    this.captain.setVolume(volume(levels.captain));
   }
 
   /** The captain's recording. */

@@ -108,7 +108,7 @@ export class Cabin {
   readonly hush: GainNode;
   /** The way in for the airplane's own sounds. */
   readonly wall: GainNode;
-  /** The way in for sounds inside: chimes, ice, the captain. */
+  /** The way in for sounds inside: chimes and ice. */
   readonly inside: GainNode;
   readonly reverb: BiquadFilterNode;
   private readonly studio: Studio;
