@@ -1,6 +1,6 @@
 # Window Seat
 
-Strict TypeScript, Vite and three.js. `README.md` covers running and testing.
+Strict TypeScript, Vite and three.js. `DEVELOPING.md` covers running and testing, and `README.md` is for visitors.
 
 ## Files
 
@@ -43,7 +43,7 @@ above the clouds.
 ## Tests
 
 Use the `test-planning` skill to decide what to test, then `vitest-testing` or `e2e-testing` to write it. Commands are in
-`README.md`.
+`DEVELOPING.md`.
 
 ## Look
 
@@ -51,4 +51,4 @@ Painted, animated-film feel with real depth. The raindrops on the window are a f
 
 ## Running
 
-Runs locally on the Mac mini at http://localhost:8000 (command in `README.md`). Do not publish to the old Claude artifact.
+Runs locally on the Mac mini at http://localhost:8000 (command in `DEVELOPING.md`). Do not publish to the old Claude artifact.
