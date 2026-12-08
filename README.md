@@ -27,7 +27,8 @@ The browser and sound tests also need Google Chrome. GitHub runs all of these on
     npm run build         # type-check and build into dist/
     npm run shots         # screenshots to look at, in tests/out/shots (on a Mac)
 
-Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` for the long one.
+Add `?at=80` to the address to start a flight 80 seconds in, `?flight=full` for the long one, and
+`?songs=foggy-window,blue-skies` to choose the songs it starts with, by file name. The second plays at the breakthrough.
 
 ## License
 

@@ -9,10 +9,10 @@ interface Settings {
 }
 
 const LEVELS: Array<Settings> = [
-  { frameScale: 1, pictureScale: 1.6, steps: 72 },
-  { frameScale: 0.78, pictureScale: 1.4, steps: 60 },
-  { frameScale: 0.6, pictureScale: 1, steps: 46 },
-  { frameScale: 0.45, pictureScale: 1, steps: 34 },
+  { frameScale: 1, pictureScale: 1.6, steps: 90 },
+  { frameScale: 0.78, pictureScale: 1.4, steps: 80 },
+  { frameScale: 0.6, pictureScale: 1, steps: 70 },
+  { frameScale: 0.45, pictureScale: 1, steps: 60 },
 ];
 
 /** Milliseconds. */

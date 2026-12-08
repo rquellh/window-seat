@@ -63,16 +63,30 @@ test.describe('Flight', () => {
     });
   });
 
-  test('the plane lands, and can fly again from the start', async ({ sitePage, isMobile }) => {
+  test('the plane lands, and can fly again with other songs', async ({ sitePage, isMobile }) => {
     test.skip(isMobile, 'What happens when does not depend on the screen.');
     const gatePage = new GatePage(sitePage);
     const flightPage = new FlightPage(sitePage);
 
-    await test.step('Board, and slide to just before the end', async () => {
+    await test.step('Board, and slide back and forth: the songs stay', async () => {
       await sitePage.goto(URLS.GATE);
       await gatePage.waitForLoad();
       await gatePage.board.click();
       await flightPage.waitForLoad();
+      const { playlist } = await flightPage.report();
+      for (const [place, song] of [
+        ['0.6', SONGS.BREAKTHROUGH],
+        ['0.05', SONGS.GATE],
+        ['0.6', SONGS.BREAKTHROUGH],
+      ] as const) {
+        await flightPage.way.fill(place);
+        await expect
+          .poll(flightPage.report.bind(flightPage))
+          .toMatchObject({ song, score: 'recorded', playlist });
+      }
+    });
+
+    await test.step('Slide to just before the end', async () => {
       await flightPage.way.fill('1');
     });
 
@@ -88,9 +102,13 @@ test.describe('Flight', () => {
       await gatePage.waitForLoad();
       await gatePage.board.click();
       await flightPage.waitForLoad();
+      const { playlist } = await flightPage.report();
+      const heard: Array<string> = Object.values(SONGS);
+      expect(heard).not.toContain(playlist[0]);
+      expect(heard).not.toContain(playlist[1]);
       await expect
         .poll(flightPage.report.bind(flightPage))
-        .toMatchObject({ phase: 'boarding', song: SONGS.GATE, score: 'recorded' });
+        .toMatchObject({ phase: 'boarding', song: playlist[0], score: 'recorded' });
     });
   });
 });

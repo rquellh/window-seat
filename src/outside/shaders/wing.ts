@@ -99,7 +99,10 @@ void main() {
     float w = wisp(q);
     float u = clamp(vPosition.z / uTipZ, 0.0, 1.1);
     float a = fogAmount(w) * smoothstep(0.0, 0.75, u * u * 0.9 + uCloud * 0.25) * mix(0.82, 1.0, u) * mix(1.0, 0.82, uSoft);
-    col = mix(col, fogColor(q, w), clamp(a, 0.0, 0.97));
+    if (vPart > 1.5 && vPart < 2.5) {
+      a = 1.0 - (1.0 - a) * (1.0 - 0.8 * a); // so dark that it would show through
+    }
+    col = mix(col, fogColor(q, w), clamp(a, 0.0, 0.985));
   }
   if (uFlood > 0.002) {
     col = flood(col, q) * 0.5 + col * 0.5;

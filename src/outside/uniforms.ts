@@ -66,8 +66,11 @@ function deckUniforms() {
     uCloudAmount: uniform(1),
     /** The tall clouds far off. */
     uTower: uniform(1),
+    /** How far they have moved, in meters. */
+    uTowerShift: uniform(0),
     uSteps: uniform(64),
     uVolume: texture(),
+    uWeather: texture(),
     uLightDir: vector(0, 1, 0),
   };
 }

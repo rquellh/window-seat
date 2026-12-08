@@ -87,3 +87,37 @@ void main() {
   );
 }
 `;
+
+/**
+ * The lie of the sea of cloud, over 24 km. Red is how high it rises, in kilometers; green how much it billows; blue
+ * how thick it stays as it breaks up.
+ */
+export const WEATHER_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+${NOISE}
+
+// Round heaps, n of them across the map.
+float domes(vec2 at, float n, float seed) {
+  float away = 1.0 - worley(vec3(at, seed), n);
+  return sqrt(max(0.0, 1.0 - away * away / 0.8));
+}
+
+float waves(float n, float seed) {
+  return perlin(vec3(vUv, seed), n) * 1.6;
+}
+
+void main() {
+  vec2 at = vUv + vec2(perlin(vec3(vUv, 0.4), 24.0), perlin(vec3(vUv, 0.6), 24.0)) * 0.012;
+  float broad = waves(5.0, 0.13);
+  float heaps = smoothstep(-0.2, 0.4, broad * 0.7 + waves(11.0, 0.71) * 0.8);
+  // Crowns to skim on coming out of the cloud, in the full flight.
+  vec2 from = (vUv - vec2(0.2, 0.045)) / 0.06;
+  heaps = max(heaps, exp(-dot(from, from)));
+  float large = domes(at, 15.0, 0.21);
+  float small = domes(at, 34.0, 0.57);
+  float rise = 0.13 + 0.045 * broad + heaps * (0.12 * large + 0.075 * small) + 0.02 * small;
+  float billow = heaps * smoothstep(0.1, 0.9, large * 0.65 + small * 0.35);
+  float thick = 0.48 * domes(at, 21.0, 0.83) + 0.42 * domes(at, 41.0, 0.39) + 0.45 * waves(7.0, 0.3);
+  gl_FragColor = vec4(rise, billow, thick, 1.0);
+}
+`;

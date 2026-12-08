@@ -1,6 +1,14 @@
 /** Mixes the whole sound of the flight. Works on any audio context: call pump() often, and it plans what comes next. */
-import { BEAT, LULL } from '../music.ts';
-import type { EventName, FlightState, Levels, SceneState, ScoreSource, Track } from '../types.ts';
+import { LULL } from '../music.ts';
+import type {
+  EventName,
+  FlightState,
+  Levels,
+  Playlist,
+  SceneState,
+  ScoreSource,
+  Track,
+} from '../types.ts';
 import { Band } from './band.ts';
 import type { BandMode } from './band.ts';
 import { Cabin } from './cabin.ts';
@@ -23,6 +31,7 @@ export interface EngineOptions {
   state: SoundState;
   /** Makes the sound the same every time. */
   seed?: number;
+  playlist: Playlist;
   tracks: Tracks;
 }
 
@@ -74,14 +83,14 @@ class Engine {
   /** Since when the drop has been due. */
   private dropDue: number | null = null;
 
-  constructor(ctx: BaseAudioContext, { state, seed, tracks }: EngineOptions) {
+  constructor(ctx: BaseAudioContext, { state, seed, playlist, tracks }: EngineOptions) {
     this.state = { shade: 0, ...state };
     const studio = new Studio(ctx, seed ?? Math.random() * 4e9);
     this.studio = studio;
     this.master = createMaster(studio);
     this.mixer = createMixer(studio, this.master.music);
     this.cabin = new Cabin(studio, this.master.cabin);
-    this.radio = new Radio(studio, tracks, this.mixer.shade);
+    this.radio = new Radio(studio, playlist, tracks, this.mixer.shade);
     this.drone = new Drone(studio, this.mixer);
     this.instruments = new Instruments(studio, this.mixer);
     const drums = new Drums(studio, this.mixer);
@@ -317,11 +326,7 @@ class Engine {
     this.band.restart(hit, 'full', 0);
     instruments.damp(hit - 0.05);
 
-    const song = this.radio.tracks.get(1);
-    if (song) {
-      this.radio.play(1, song, hit - 0.02, BEAT - 0.02, 0.001);
-    }
-    if (song === false) {
+    if (!this.radio.hit(hit)) {
       this.sunlight(hit);
     }
     this.bloom(hit);

@@ -1,4 +1,12 @@
-import type { EventName, FlightState, Levels, ScoreSource, Sound, Track } from '../types.ts';
+import type {
+  EventName,
+  FlightState,
+  Levels,
+  Playlist,
+  ScoreSource,
+  Sound,
+  Track,
+} from '../types.ts';
 import { VOICE_FILE } from '../voice.ts';
 import { createEngine } from './engine.ts';
 import type { Engine } from './engine.ts';
@@ -23,7 +31,8 @@ interface Player {
 }
 
 class LiveSound implements Sound {
-  private readonly library = new Library();
+  private readonly playlist: Playlist;
+  private readonly library: Library;
   private levels: Levels = { music: 0.8, cabin: 0.8 };
   private player: Player | null = null;
   private starting: Promise<void> | null = null;
@@ -34,6 +43,12 @@ class LiveSound implements Sound {
   private seeking = false;
   private seekTimer = 0;
   private suspendTimer = 0;
+  private pumpTimer = 0;
+
+  constructor(playlist: Playlist) {
+    this.playlist = playlist;
+    this.library = new Library(playlist);
+  }
 
   start(state: FlightState): Promise<void> {
     this.state = state;
@@ -96,6 +111,20 @@ class LiveSound implements Sound {
     }
   }
 
+  close(): void {
+    this.paused = true;
+    clearInterval(this.pumpTimer);
+    clearTimeout(this.seekTimer);
+    this.library.clear();
+    if (this.player) {
+      const { ctx, engine } = this.player;
+      this.player = null;
+      engine.fadeTo(0, 0.045);
+      clearTimeout(this.suspendTimer);
+      setTimeout(() => void ctx.close(), 260);
+    }
+  }
+
   setLevels(levels: Partial<Levels>): void {
     this.levels = { ...this.levels, ...levels };
     this.player?.engine.setLevels(this.levels);
@@ -116,6 +145,7 @@ class LiveSound implements Sound {
       await wake(ctx);
       const engine = createEngine(ctx, {
         state: this.state ?? state,
+        playlist: this.playlist,
         tracks: { get: (i) => this.library.get(i, ctx) },
       });
       engine.setLevels(this.levels);
@@ -129,7 +159,7 @@ class LiveSound implements Sound {
       throw error;
     }
     this.pump();
-    setInterval(() => this.pump(), 25);
+    this.pumpTimer = window.setInterval(() => this.pump(), 25);
     document.addEventListener('visibilitychange', () => this.pump());
   }
 
@@ -189,6 +219,6 @@ class LiveSound implements Sound {
   }
 }
 
-export function createSound(): Sound {
-  return new LiveSound();
+export function createSound(playlist: Playlist): Sound {
+  return new LiveSound(playlist);
 }

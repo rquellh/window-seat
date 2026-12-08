@@ -183,7 +183,7 @@ For rules every song and announcement must keep, and for the flight timeline. Th
 
 ```ts
 import { createFlight } from '../../src/flight.ts';
-import { BEAT, LULL, songAt, TRACKS } from '../../src/music.ts';
+import { drawPlaylist, LULL, slug, songAt, TRACKS } from '../../src/music.ts';
 ```
 
 A rule goes in once, for every entry (`describe.each(TRACKS)` in `music.test.ts`), never one test per song:

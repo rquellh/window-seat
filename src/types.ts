@@ -96,7 +96,12 @@ export interface Track {
   url: string;
   /** Evens out loudness between songs. */
   gain: number;
+  /** Seconds into the song that its beat strongly comes in, to 20 ms. Songs with one can play at the breakthrough. */
+  beat?: number;
 }
+
+/** One flight's songs: the gate's, then the breakthrough's, which has a beat, then the rest. */
+export type Playlist = ReadonlyArray<Track>;
 
 /** A place in the playlist: which track, and how many seconds into it. */
 export interface Spot {
@@ -193,6 +198,8 @@ export interface Sound {
   seek(s: SceneState): void;
   /** The flight is over: the last chord, then silence. */
   finish(): void;
+  /** Stops for good, and frees the songs. */
+  close(): void;
   setLevels(levels: Partial<Levels>): void;
   playing(): Track | null;
   /** Null until the sound has started. */
@@ -210,6 +217,8 @@ export interface FlightReport {
   phase: Phase;
   shade: number;
   song: string | null;
+  /** Titles of the flight's songs, in order. */
+  playlist: Array<string>;
   score: ScoreSource | null;
   picture: Scene['picture'];
   card: SongCard | null;

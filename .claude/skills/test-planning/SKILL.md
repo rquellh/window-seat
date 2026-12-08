@@ -65,7 +65,7 @@ Not testing:  [what, and why]
 
 ## Common changes
 
-- **New or swapped song:** nothing new; the song rules pick it up, and the E2E playlist test plays it. If track 1 changes, so does the beat timing in `src/music.ts`: the sound tests check the breakthrough.
+- **New or swapped song:** nothing new; the song rules pick it up, and the E2E playlist test plays it. If it has a `beat` in `src/music.ts`, the sound tests check it at the breakthrough.
 - **New control or card:** integration tests for what it shows and does. E2E only if it is part of a journey.
 - **Change to the picture:** usually no test. Run `npm run shots` and look. If something can be plainly right or wrong (it is drawn, it is in view), add it to `flightReport()` and check it in one E2E test.
 - **Change to the mix:** adjust the sound tests' limits only when the owner asked for the change in loudness.

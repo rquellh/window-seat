@@ -1,9 +1,9 @@
 import { createFlight } from '../../src/flight.ts';
-import { TRACKS } from '../../src/music.ts';
-/** Renders the preview flight's sound faster than real time, and measures it. Runs in the browser. */
+import { drawPlaylist } from '../../src/music.ts';
+/** Renders a flight's sound faster than real time, and measures it. Runs in the browser. */
 import { must } from '../../src/must.ts';
 import { createEngine } from '../../src/sound/engine.ts';
-import type { Levels } from '../../src/types.ts';
+import type { FlightKind, Levels } from '../../src/types.ts';
 import { VOICE_FILE } from '../../src/voice.ts';
 
 const RATE = 48_000;
@@ -17,6 +17,11 @@ const SHELF: Filter = [
 const HIGHPASS: Filter = [1, -2, 1, -1.99004745483398, 0.99007225036621];
 
 export interface RenderOptions {
+  kind: FlightKind;
+  /** The gate's song and the breakthrough's, by slug. */
+  songs: [gate: string, breakthrough: string];
+  /** Seconds into the flight to start at. */
+  from: number;
   seconds: number;
   levels: Levels;
   /** False is a browser that could not load the songs. */
@@ -73,14 +78,16 @@ function measure(buffer: AudioBuffer, seconds: number): Omit<Rendered, 'errors'>
 }
 
 async function renderInPage(options: RenderOptions): Promise<Rendered> {
-  const { seconds, levels, recordings, captain } = options;
+  const { kind, songs: wanted, from, seconds, levels, recordings, captain } = options;
   const ctx = new OfflineAudioContext(2, RATE * seconds, RATE);
-  const files = recordings ? TRACKS.slice(0, 2).map((track) => track.file) : [];
+  const playlist = drawPlaylist({ wanted });
+  const files = recordings ? playlist.slice(0, 2).map((track) => track.file) : [];
   const songs = await Promise.all(files.map((file) => load(ctx, file)));
-  const flight = createFlight('preview');
+  const flight = createFlight(kind);
   const engine = createEngine(ctx, {
     seed: 7, // the same sound every time
-    state: flight.at(0),
+    state: flight.at(from),
+    playlist,
     tracks: { get: (i) => recordings && (songs[i] ?? null) },
   });
   engine.setLevels(levels);
@@ -89,9 +96,10 @@ async function renderInPage(options: RenderOptions): Promise<Rendered> {
   }
 
   // the app's loop, ten times a second
-  const events = [...flight.events];
+  const events = flight.events.filter((event) => event.t >= from);
   const errors: Array<string> = [];
-  const step = (t: number): void => {
+  const step = (elapsed: number): void => {
+    const t = from + elapsed;
     while (events[0] && events[0].t <= t) {
       engine.event(must(events.shift()).name);
     }

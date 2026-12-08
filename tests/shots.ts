@@ -6,7 +6,7 @@ import { chromium, devices } from '@playwright/test';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { createFlight } from '../src/flight.ts';
-import { songAt, TRACKS } from '../src/music.ts';
+import { drawPlaylist, slug, songAt, TRACKS } from '../src/music.ts';
 import type { FlightKind } from '../src/types.ts';
 
 const PORT = 8030;
@@ -14,6 +14,8 @@ const SITE = `http://127.0.0.1:${PORT}/`;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = fileURLToPath(new URL('./out/shots/', import.meta.url));
 const MOMENTS = [8, 33, 58, 66, 80, 110, 123, 143, 157];
+/** The same songs every time. */
+const SONGS = TRACKS.map(slug);
 const desktop: BrowserContextOptions = { viewport: { width: 1280, height: 800 } };
 const phone: BrowserContextOptions = devices['Pixel 7'];
 
@@ -82,7 +84,7 @@ const print = (line: string): boolean => process.stdout.write(`${line}\n`);
 
 /** Board a little before t, fly up to it with the controls faded, and take the picture. */
 async function fly(browser: Browser, { name, device, t, kind = 'preview' }: Trip): Promise<void> {
-  const address = `?flight=${kind}&at=${Math.max(0, t - 4)}`;
+  const address = `?flight=${kind}&songs=${SONGS.join(',')}&at=${Math.max(0, t - 4)}`;
   await visit(browser, { name, device, address }, async (page) => {
     await page.getByTestId('pass-board').click();
     await page.waitForFunction(() => window.flightReport().mode === 'fly');
@@ -98,9 +100,10 @@ async function fly(browser: Browser, { name, device, t, kind = 'preview' }: Trip
 /** The latest moment of the full flight that plays the song with the longest title. */
 function longestTitle(): number {
   const flight = createFlight('full');
+  const playlist = drawPlaylist({ wanted: SONGS });
   const longest = TRACKS.reduce((a, b) => (b.title.length > a.title.length ? b : a));
   let t = flight.duration - 60;
-  while (t > 0 && TRACKS[songAt(t, flight.at(t).sky).i] !== longest) {
+  while (t > 0 && playlist[songAt(playlist, t, flight.at(t).sky).i] !== longest) {
     t -= 10;
   }
   return t;

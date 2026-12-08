@@ -52,8 +52,8 @@ export function mountPage({ address = '', reducedMotion = false }: MountOptions 
     .mockImplementation((type, listener) => listen(type, listener, { signal }));
   startApp({
     createScene: () => scene,
-    createSound() {
-      sound.renew();
+    createSound(playlist) {
+      sound.renew(playlist);
       return sound;
     },
   });

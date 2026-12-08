@@ -8,7 +8,7 @@ export interface Meter {
   errors: Array<string>;
   /** In dBFS. */
   peak: number;
-  /** Loudness between two moments, to a hundredth of a second and a tenth of a dB. */
+  /** Loudness between two moments of the flight, to a hundredth of a second and a tenth of a dB. */
   lufs(from: number, to: number): number;
 }
 
@@ -23,15 +23,23 @@ export async function openBlank(page: Page, site: string): Promise<void> {
   await page.waitForFunction(() => typeof window.renderFlight === 'function');
 }
 
-/** Renders the preview flight's sound. The levels are the volumes, .8 being normal. */
+/** Renders a flight's sound: unless told otherwise, the preview's. The levels are the volumes, .8 being normal. */
 export async function render(page: Page, options: Options): Promise<Meter> {
-  const settings = { recordings: true, captain: false, ...options };
+  const settings: RenderOptions = {
+    kind: 'preview',
+    songs: ['foggy-window', 'blue-skies'],
+    from: 0,
+    recordings: true,
+    captain: false,
+    ...options,
+  };
   const { power, peak, ...rest } = await page.evaluate((s) => window.renderFlight(s), settings);
   return {
     ...rest,
     peak: 20 * Math.log10(peak),
     lufs(from, to) {
-      const part = power.slice(Math.round(from * 100), Math.round(to * 100));
+      const start = settings.from;
+      const part = power.slice(Math.round((from - start) * 100), Math.round((to - start) * 100));
       const mean = part.reduce((sum, p) => sum + p, 0) / part.length;
       return Number((10 * Math.log10(mean + 1e-12) - 0.7).toFixed(1));
     },

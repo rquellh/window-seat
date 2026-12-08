@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { createFlight } from '../../src/flight.ts';
+import { LULL, slug, TRACKS } from '../../src/music.ts';
+import type { FlightKind } from '../../src/types.ts';
 import type { Meter } from './render.ts';
 import { openBlank, render } from './render.ts';
 
@@ -72,6 +75,38 @@ test('the breakthrough goes near silent, then the music hits', () => {
   expect(lull, `the lull; ${shown}`).toBeLessThan(-45); // about -53 today: only the record's crackle
   expect(hit, `the hit; ${shown}`).toBeGreaterThan(-17); // about -13 today: full volume within a tenth of a second
 });
+
+const FLIGHTS: Array<FlightKind> = ['preview', 'full'];
+for (const kind of FLIGHTS) {
+  test(`every song with a beat hits at the breakthrough of the ${kind} flight`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openBlank(page, baseURL!);
+    const top = createFlight(kind).events.find((event) => event.name === 'breakthrough')!.t;
+    for (const track of TRACKS.filter(({ beat }) => beat !== undefined)) {
+      const gate = track.title === 'Foggy Window' ? 'blue-skies' : 'foggy-window';
+      const sound = await render(page, {
+        kind,
+        songs: [gate, slug(track)],
+        from: top - 4,
+        seconds: 8,
+        levels: { music: 0.8, cabin: 0.8 },
+      });
+      const cloud = sound.lufs(top - 2, top);
+      const lull = sound.lufs(top + 0.5, top + 0.8);
+      const hit = sound.lufs(top + LULL, top + LULL + 0.2);
+      const after = sound.lufs(top + LULL, top + LULL + 3);
+      const { peak } = sound;
+      const shown = `${track.title}: ${JSON.stringify({ cloud, lull, hit, after, peak })}`;
+      expect.soft(sound.errors, shown).toEqual([]);
+      expect.soft(peak, shown).toBeLessThan(-0.5);
+      expect.soft(lull, shown).toBeLessThan(-45);
+      expect.soft(hit, shown).toBeGreaterThan(-16); // -11 to -14 today
+      expect.soft(after, shown).toBeGreaterThan(-17.5); // -14 to -16 today
+    }
+  });
+}
 
 test('the sound plays on after landing, then fades to nothing', () => {
   const ending = [180, 184, 188, 191, 194].map((t) => mix.lufs(t, t + 2));
