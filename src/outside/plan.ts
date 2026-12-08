@@ -1,4 +1,4 @@
-import { LAYER, createFlight } from '../flight.ts';
+import { LAYER, WHEELS_UP, createFlight } from '../flight.ts';
 import { clamp, mix, smoothstep } from '../math.ts';
 /** Where the plane is along its flight: distance flown is a pure function of time. */
 import { must } from '../must.ts';
@@ -9,6 +9,8 @@ export interface Plan {
   breakthrough: number;
   /** When it is in the middle of the cloud on the way down. */
   layer: number;
+  /** Meters flown on leaving the ground. */
+  liftoff: number;
   /** Meters flown on breaking out of the cloud. */
   climb: number;
   /** Meters flown from there to leveling off, and meters climbed for each meter flown at the start of that. */
@@ -79,6 +81,7 @@ function createPlan(kind: FlightKind, route: RouteId): Plan {
   return {
     breakthrough: timeOf('breakthrough'),
     layer: mix(timeOf('descent'), timeOf('gear'), LAYER),
+    liftoff: distanceAt(mix(timeOf('takeoff'), timeOf('liftoff'), WHEELS_UP)),
     climb,
     // the slope eases off to none, so two thirds of it on average
     climbLength: Math.min(distanceAt(timeOf('smooth')) - climb, (MOST_CLIMBED * 1.5) / climbSlope),

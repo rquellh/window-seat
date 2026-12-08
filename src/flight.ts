@@ -33,7 +33,7 @@ const PREVIEW = [0, 18, 27, 39, 56, 66, 84, 96, 120, 148, 168, 180];
 const KEYS: FlightKeys = {
   alt: [0, 0, 0, 600, 9000, 16_000, 27_000, 27_000, 27_000, 4500, 0, 0],
   speed: [0, 0, 0.08, 0.4, 0.6, 0.8, 1, 1, 1, 0.6, 0.35, 0],
-  pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, 1.5, 3, 0],
+  pitch: [0, 0, 0, 8, 8, 5, 1, 1, 1, 1.5, 3, 0],
   engine: [0.12, 0.15, 0.3, 1, 0.8, 0.6, 0.42, 0.42, 0.42, 0.28, 0.3, 0.08],
   rain: [1, 1, 1, 0.9, 0, 0, 0, 0, 0, 0, 0, 0],
   sun: [0, 0.02, 0.04, 0.06, 0.1, 0.16, 0.35, 0.4, 0.55, 0.8, 0.95, 1],
@@ -49,15 +49,25 @@ const CLIMB_TURN = 60;
 /** How far through the descent the plane is in the middle of the cloud on the way down. */
 export const LAYER = 0.54;
 
-/** The takeoff roll, with the nose coming up at its end. */
+/** How far through the takeoff roll the nose starts up, the wheels leave the ground, and the nose stops. */
+const NOSE_UP = 0.58;
+export const WHEELS_UP = 0.76;
+const NOSE_SET = 1.12;
+
+/** The takeoff roll. */
 function roll(k: number) {
-  const lift = clamp((k - 0.8) / 0.2);
   return {
     speed: 0.08 + 0.32 * k,
-    alt: 600 * lift ** 2,
-    pitch: 10 * lift,
     engine: 0.3 + 0.7 * clamp(k * 3),
     music: 0.3 - 0.25 * clamp(k * 2),
+  };
+}
+
+/** One smooth rise, `rolled` of the way through the takeoff roll and `risen` of the way from there to the top of the cloud. */
+function takeoff(rolled: number, risen: number) {
+  return {
+    alt: 9000 * smoothstep(0, 1, risen),
+    pitch: 8 * smoothstep(NOSE_UP, NOSE_SET, rolled),
   };
 }
 
@@ -67,7 +77,7 @@ function roll(k: number) {
  */
 function cloudAt(phase: Phase, k: number, sky: number, fromLayer: number): number {
   if (phase === 'cloud') {
-    return clamp(k / 0.25);
+    return clamp((k - 0.02) / 0.26);
   }
   if (phase === 'climb') {
     return clamp(1 - sky / EMERGE);
@@ -113,6 +123,8 @@ export function createFlight(kind: FlightKind, route: RouteId): Flight {
   const startOf = (phase: Phase): number => must(starts[PHASES.indexOf(phase)]);
   const duration = must(starts.at(-1));
   const breakthrough = startOf('climb');
+  const rolled = (t: number) => (t - startOf('roll')) / (startOf('cloud') - startOf('roll'));
+  const wheelsUp = mix(startOf('roll'), startOf('cloud'), WHEELS_UP);
   const layer = mix(startOf('descent'), startOf('final'), LAYER);
   const climbTurn = Math.min(startOf('turbulence') - breakthrough, CLIMB_TURN);
   const turnEnd = mix(startOf('final'), startOf('rollout'), 0.6);
@@ -158,6 +170,8 @@ export function createFlight(kind: FlightKind, route: RouteId): Flight {
       sun,
       music: phase === 'climb' ? 0.12 + 0.88 * clamp(sky / EMERGE) : key(keys.music),
       ...(phase === 'roll' && roll(k)),
+      ...((phase === 'roll' || phase === 'cloud') &&
+        takeoff(rolled(t), (t - wheelsUp) / (breakthrough - wheelsUp))),
       cloud: cloudAt(phase, k, sky, t - layer),
       above: aboveAt(phase, k, sky),
       deckOpen: phase === 'cruise2' ? k : Number(t >= startOf('descent')),

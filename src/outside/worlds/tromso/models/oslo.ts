@@ -31,6 +31,12 @@ export const BEACONS: Array<Vec3> = [
   [300, 3.3, 96],
 ];
 
+export const HANGARS = [
+  { x: 345, z: 196, width: 84 },
+  { x: 540, z: 232, width: 70 },
+  { x: 820, z: 210, width: 96 },
+];
+
 const FACING_YOU = { turn: [0, Math.PI, 0] as Vec3 };
 const GLASS = ['#ffc670', '#ffd48c', '#f7b25c', '#ffdfa6'];
 
@@ -192,8 +198,8 @@ export function buildOslo(): BufferGeometry {
   }
   addTower(model);
   addRampLife(model);
-  addHangar(model, 345, 196, 84);
-  addHangar(model, 540, 232, 70);
-  addHangar(model, 820, 210, 96);
+  for (const { x, z, width } of HANGARS) {
+    addHangar(model, x, z, width);
+  }
   return model.build();
 }
