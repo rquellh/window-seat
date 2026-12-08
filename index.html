@@ -170,42 +170,32 @@
           scale: 1.7;
         }
       }
-      #credits {
-        margin-top: 10px;
-        font-size: 14px;
-      }
-      #credits summary {
-        cursor: pointer;
-        padding: 6px 0;
-      }
-      #credits ul {
-        margin: 4px 0 8px;
-        padding: 0;
-        list-style: none;
-      }
-      #credits li {
-        margin: 4px 0;
-      }
-      #credits a {
-        color: inherit;
-      }
       [hidden] {
         display: none !important;
       }
       #song {
         position: fixed;
-        left: 16px;
-        right: 16px;
-        top: 16px;
-        margin: 0;
+        left: 50%;
+        top: 4px;
+        translate: -50% 0;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        padding: 12px 8px;
+        color: inherit;
         text-align: center;
+        text-decoration: none;
         text-shadow: 0 1px 8px #000a;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 1s;
+        transition:
+          opacity 1s,
+          visibility 1s;
       }
-      #song.on {
-        opacity: 1;
+      .idle #song:not(.on, :focus-visible) {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #card {
+        position: fixed;
+        border-radius: 4px;
       }
       #cap {
         position: fixed;
@@ -346,7 +336,8 @@
       role="img"
       aria-label="The view from an airplane window seat at sunset. Drag on the window to lower the shade."
     ></canvas>
-    <p id="song" data-testid="song"></p>
+    <a id="song" data-testid="song" target="_blank" rel="noopener" hidden></a>
+    <a id="card" data-testid="song-card" target="_blank" rel="noopener" hidden></a>
     <p id="cap" data-testid="caption" aria-live="polite"></p>
     <section id="pass" data-testid="pass" aria-label="Flight from Atlanta to Savannah">
       <div class="route">
@@ -383,11 +374,6 @@
             Fly again
           </button>
         </div>
-        <details id="credits" data-testid="pass-credits">
-          <summary data-testid="pass-credits-toggle">Music credits</summary>
-          <ul id="credit-list"></ul>
-          Tracks are trimmed and re-encoded.
-        </details>
       </div>
     </section>
     <div id="bar" data-testid="controls" hidden>

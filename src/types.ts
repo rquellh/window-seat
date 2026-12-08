@@ -144,6 +144,8 @@ export interface SongCard {
   song: string | null;
   /** Whether it is in view. */
   shown: boolean;
+  /** Where it is on the page, in CSS pixels. */
+  rect: Rect;
 }
 
 /** The picture. */

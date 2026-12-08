@@ -12,8 +12,6 @@ export class GatePage {
   readonly board: Locator;
   readonly arrived: Locator;
   readonly again: Locator;
-  readonly credits: Locator;
-  readonly creditsToggle: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -24,8 +22,6 @@ export class GatePage {
     this.board = page.getByTestId('pass-board');
     this.arrived = page.getByTestId('pass-arrived');
     this.again = page.getByTestId('pass-again');
-    this.credits = page.getByTestId('pass-credits');
-    this.creditsToggle = page.getByTestId('pass-credits-toggle');
   }
 
   /** The scripts have run and the flight is waiting at the gate. */

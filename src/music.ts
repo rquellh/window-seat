@@ -1,4 +1,4 @@
-/** The in-flight radio: recorded lofi by several artists, free to use with the credit shown on the page. */
+/** The in-flight radio: recorded lofi by several artists, free to use with the credit and link on the page. */
 import { createFlight } from './flight.ts';
 import { must } from './must.ts';
 import type { Playlist, Spot, Track } from './types.ts';
