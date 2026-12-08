@@ -1,10 +1,10 @@
 import { IcosahedronGeometry, PlaneGeometry } from 'three';
 import type { BufferGeometry } from 'three';
 /** The terminal at Savannah, behind palms. The origin is where its middle stands. */
-import { must } from '../../must.ts';
-import { createRandom } from '../random.ts';
-import { GLOW, ModelBuilder, place } from './builder.ts';
-import type { Vec3 } from './builder.ts';
+import { must } from '../../../../must.ts';
+import { GLOW, ModelBuilder, place } from '../../../models/builder.ts';
+import type { Vec3 } from '../../../models/builder.ts';
+import { createRandom } from '../../../random.ts';
 
 const PALM = '#171c38';
 
@@ -153,7 +153,7 @@ function addGreenery(model: ModelBuilder): void {
   }
 }
 
-export function buildSavannah(): BufferGeometry {
+export function buildTerminal(): BufferGeometry {
   const model = new ModelBuilder();
   addTerminal(model);
   addGreenery(model);

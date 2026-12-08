@@ -1,9 +1,9 @@
 import { ConeGeometry, IcosahedronGeometry, SphereGeometry } from 'three';
 import type { BufferGeometry } from 'three';
 /** Savannah's waterfront: buildings, spires, a gold dome, and cranes down the river. */
-import { must } from '../../must.ts';
-import { createRandom } from '../random.ts';
-import { GLOW, ModelBuilder, place } from './builder.ts';
+import { must } from '../../../../must.ts';
+import { GLOW, ModelBuilder, place } from '../../../models/builder.ts';
+import { createRandom } from '../../../random.ts';
 
 const WALLS = ['#4a4674', '#564f7c', '#403e6a', '#62567e'];
 const STEEL = '#4c4a78';

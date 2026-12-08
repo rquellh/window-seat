@@ -3,11 +3,12 @@ import type {
   FlightState,
   Levels,
   Playlist,
+  RouteId,
   ScoreSource,
   Sound,
   Track,
 } from '../types.ts';
-import { VOICE_FILE } from '../voice.ts';
+import { VOICES } from '../voice.ts';
 import { RECORDINGS } from './cabin.ts';
 import type { RecordingName } from './cabin.ts';
 import { createEngine } from './engine.ts';
@@ -152,7 +153,7 @@ class LiveSound implements Sound {
       });
       engine.setLevels(this.levels);
       this.player = { ctx, engine };
-      void this.loadVoice(this.player);
+      void this.loadVoice(this.player, state.route);
       void this.loadRecording(this.player, 'plane');
       void this.loadRecording(this.player, 'people');
       if (this.paused) {
@@ -177,9 +178,13 @@ class LiveSound implements Sound {
     }
   }
 
-  private async loadVoice({ ctx, engine }: Player): Promise<void> {
+  private async loadVoice({ ctx, engine }: Player, route: RouteId): Promise<void> {
+    const { file, clips } = VOICES[route];
+    if (Object.keys(clips).length === 0) {
+      return; // he has nothing to say
+    }
     try {
-      engine.setVoice(await ctx.decodeAudioData(await fetchAudio(VOICE_FILE)));
+      engine.setVoice(await ctx.decodeAudioData(await fetchAudio(file)));
     } catch {
       // the captain stays silent
     }

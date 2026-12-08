@@ -15,10 +15,20 @@ export class FlightPage {
   readonly play: Locator;
   readonly way: Locator;
   readonly shade: Locator;
+  readonly shadeIcon: Locator;
+  readonly shadeLevel: Locator;
   readonly music: Locator;
+  readonly musicIcon: Locator;
+  readonly musicLevel: Locator;
   readonly plane: Locator;
+  readonly planeIcon: Locator;
+  readonly planeLevel: Locator;
   readonly people: Locator;
+  readonly peopleIcon: Locator;
+  readonly peopleLevel: Locator;
   readonly captain: Locator;
+  readonly captainIcon: Locator;
+  readonly captainLevel: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -29,10 +39,20 @@ export class FlightPage {
     this.play = page.getByTestId('controls-play');
     this.way = page.getByTestId('controls-way');
     this.shade = page.getByTestId('controls-shade');
+    this.shadeIcon = page.getByTestId('controls-shade-icon');
+    this.shadeLevel = page.getByTestId('controls-shade-level');
     this.music = page.getByTestId('controls-music');
+    this.musicIcon = page.getByTestId('controls-music-icon');
+    this.musicLevel = page.getByTestId('controls-music-level');
     this.plane = page.getByTestId('controls-plane');
+    this.planeIcon = page.getByTestId('controls-plane-icon');
+    this.planeLevel = page.getByTestId('controls-plane-level');
     this.people = page.getByTestId('controls-people');
+    this.peopleIcon = page.getByTestId('controls-people-icon');
+    this.peopleLevel = page.getByTestId('controls-people-level');
     this.captain = page.getByTestId('controls-captain');
+    this.captainIcon = page.getByTestId('controls-captain-icon');
+    this.captainLevel = page.getByTestId('controls-captain-level');
   }
 
   /** In the air (or on the runway): boarded, with the controls out. */
@@ -48,12 +68,23 @@ export class FlightPage {
     return this.page.evaluate(() => window.flightReport());
   }
 
-  /** Drag down on the window, from a quarter to three quarters of the way down it: a finger on a phone, else the mouse. */
+  /** Drag down on the window, from a quarter to three quarters of the way down it. */
   async dragWindow({ touch }: { touch: boolean }): Promise<void> {
     const { window: box } = await this.report();
-    const x = box.x + box.w / 2;
-    const start = box.y + box.h * 0.25;
-    const ys = [0.35, 0.45, 0.55, 0.65, 0.75].map((part) => box.y + box.h * part);
+    const at = (part: number) => box.y + box.h * part;
+    await this.#drag(box.x + box.w / 2, [0.25, 0.35, 0.45, 0.55, 0.65, 0.75].map(at), touch);
+  }
+
+  /** Drag an open upright slider's handle from its middle, to a quarter of the way down it. */
+  async dragUp(slider: Locator, { touch }: { touch: boolean }): Promise<void> {
+    await slider.fill('0.5');
+    const box = must(await slider.boundingBox());
+    const at = (part: number) => box.y + box.height * part;
+    await this.#drag(box.x + box.width / 2, [0.5, 0.4, 0.3, 0.25].map(at), touch);
+  }
+
+  /** Straight up or down the page: with a finger on a phone, else the mouse. */
+  async #drag(x: number, [start, ...ys]: Array<number>, touch: boolean): Promise<void> {
     if (touch) {
       // Playwright's touchscreen can only tap
       const cdp = await this.page.context().newCDPSession(this.page);
@@ -61,13 +92,13 @@ export class FlightPage {
         type: 'touchStart' | 'touchMove' | 'touchEnd',
         touchPoints: Array<{ x: number; y: number }>,
       ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-      await send('touchStart', [{ x, y: start }]);
+      await send('touchStart', [{ x, y: must(start) }]);
       for (const y of ys) {
         await send('touchMove', [{ x, y }]);
       }
       await send('touchEnd', []);
     } else {
-      await this.page.mouse.move(x, start);
+      await this.page.mouse.move(x, must(start));
       await this.page.mouse.down();
       for (const y of ys) {
         await this.page.mouse.move(x, y);
@@ -80,7 +111,7 @@ export class FlightPage {
   async songPlaces(): Promise<Array<{ title: string; place: string }>> {
     const { playlist: titles } = await this.report();
     const playlist = titles.map((title) => must(TRACKS.find((track) => track.title === title)));
-    const flight = createFlight('full');
+    const flight = createFlight('full', 'savannah');
     const places = new Map<number, string>();
     for (let t = 20; t < flight.duration - 20; t += 5) {
       // far enough into the song that the slider's steps cannot land before it

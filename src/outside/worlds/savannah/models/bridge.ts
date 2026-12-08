@@ -1,7 +1,7 @@
 /** The bridge over the river at Savannah, hung on cables from two towers. */
 import { CylinderGeometry } from 'three';
 import type { BufferGeometry } from 'three';
-import { GLOW, ModelBuilder, place } from './builder.ts';
+import { GLOW, ModelBuilder, place } from '../../../models/builder.ts';
 
 const WHITE = '#f4ecec';
 /** How far each tower is from the middle. */

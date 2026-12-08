@@ -103,7 +103,36 @@ export function slider(name: string): HTMLInputElement {
   return screen.getByRole<HTMLInputElement>('slider', { name });
 }
 
-/** Where a slider's handle is. */
+export function icon(name: string): HTMLElement {
+  return screen.getByRole('button', { name });
+}
+
+/** Press a control's icon, drag the slider that opens, and close it. */
+export async function setLevel(user: UserEvent, name: string, value: number): Promise<void> {
+  await user.click(icon(name));
+  await slideTo(user, slider(name), value);
+  await user.click(icon(name));
+}
+
+/** Where a slider's handle is, even while it is put away. */
 export function sliderAt(name: string): number {
-  return Number(slider(name).value);
+  const handle = screen.getByRole<HTMLInputElement>('slider', { name, hidden: true });
+  return Number(handle.value);
+}
+
+export const theView = () => screen.getByRole('img', { name: /airplane window/ });
+
+type Point = [x: number, y: number];
+
+/** Drag on the view with the mouse, through each [x, y], and let go at the last. */
+export async function drag(
+  user: UserEvent,
+  [from, ...path]: [Point, ...Array<Point>],
+): Promise<void> {
+  const at = ([clientX, clientY]: Point) => ({ target: theView(), coords: { clientX, clientY } });
+  await user.pointer([
+    { keys: '[MouseLeft>]', ...at(from) },
+    ...path.map(at),
+    { keys: '[/MouseLeft]', ...at(path.at(-1) ?? from) },
+  ]);
 }

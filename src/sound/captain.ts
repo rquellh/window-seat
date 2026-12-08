@@ -1,7 +1,6 @@
 import { clamp } from '../math.ts';
 import { must } from '../must.ts';
-import type { EventName } from '../types.ts';
-import { CLIPS } from '../voice.ts';
+import type { Clip } from '../types.ts';
 import type { Cabin } from './cabin.ts';
 import type { Mixer } from './mixer.ts';
 import type { Studio } from './studio.ts';
@@ -71,8 +70,7 @@ export class Captain {
   }
 
   /** Makes an announcement, if its recording has loaded; after the last one, if he is still talking. */
-  say(name: EventName, when: number): void {
-    const clip = CLIPS[name];
+  say(clip: Clip | undefined, when: number): void {
     if (!this.voice || !clip || this.volume === 0) {
       return;
     }

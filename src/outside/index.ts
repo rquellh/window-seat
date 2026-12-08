@@ -1,23 +1,27 @@
 /** The world outside the window: sky, a sea of cloud, the ground and the wing. */
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, Scene } from 'three';
-import type { Object3D, Scene as ThreeScene, Texture, WebGLRenderer } from 'three';
+import type {
+  Object3D,
+  PerspectiveCamera,
+  Scene as ThreeScene,
+  Texture,
+  WebGLRenderTarget,
+  WebGLRenderer,
+} from 'three';
 import { clamp } from '../math.ts';
-import type { Daylight, FrameInfo, SceneState } from '../types.ts';
+import type { CabinMood, Daylight, FrameInfo, SceneState } from '../types.ts';
 import type { View } from '../view.ts';
-import { locateSun, updateAtmosphere } from './atmosphere.ts';
+import { locateSun, updateAttitude, updateFlight } from './atmosphere.ts';
 import { createDaylight, updateDaylight } from './daylight.ts';
 import { frameView } from './framing.ts';
 import type { Framing, PageSize } from './framing.ts';
-import { Ground } from './ground.ts';
-import { createMaterial } from './material.ts';
 import { momentOf } from './moment.ts';
 import type { Moment } from './moment.ts';
 import { Painter } from './painter.ts';
 import { Quality } from './quality.ts';
-import { BACKDROP_FRAGMENT } from './shaders/backdrop.ts';
-import { FULLSCREEN_VERTEX } from './shaders/common.ts';
+import { Stages } from './stages.ts';
+import type { Stage } from './stages.ts';
 import { createUniforms } from './uniforms.ts';
-import type { Uniforms } from './uniforms.ts';
 import { Wing } from './wing.ts';
 
 export interface Outside {
@@ -27,17 +31,13 @@ export interface Outside {
   /** The view without the wing, for the rain on the window to refract; null before the first frame. */
   texture(): Texture | null;
   light(): Daylight;
+  mood(): CabinMood;
   seek(): void;
 }
 
 /** The painted view, on screen: one rectangle for each window. */
-function createBackdrop(uniforms: Uniforms, corners: BufferAttribute): Mesh {
-  const geometry = new BufferGeometry().setAttribute('position', corners);
-  const material = createMaterial(uniforms, {
-    vertexShader: FULLSCREEN_VERTEX,
-    fragmentShader: BACKDROP_FRAGMENT,
-  });
-  const backdrop = new Mesh(geometry, material);
+function createBackdrop(corners: BufferAttribute): Mesh {
+  const backdrop = new Mesh(new BufferGeometry().setAttribute('position', corners));
   backdrop.frustumCulled = false;
   backdrop.renderOrder = -100;
   return backdrop;
@@ -72,26 +72,42 @@ function withAllShown(scene: ThreeScene, draw: () => void): void {
   }
 }
 
+/** Draws to a texture, then to the screen, which is left clear. */
+function drawEverywhere(
+  renderer: WebGLRenderer,
+  scene: ThreeScene,
+  camera: PerspectiveCamera,
+  texture: WebGLRenderTarget,
+): void {
+  renderer.setRenderTarget(texture);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.clear();
+}
+
 export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   const { camera } = view;
   const uniforms = createUniforms();
   const painter = new Painter(renderer, uniforms);
+  const stages = new Stages(painter, uniforms);
   const quality = new Quality();
   const light = createDaylight();
 
   const scene = new Scene();
   const corners = new BufferAttribute(new Float32Array(36), 3);
-  const backdrop = createBackdrop(uniforms, corners);
-  const world = new Group(); // turns as the plane does
-  world.matrixAutoUpdate = false;
-  const ground = new Ground(uniforms);
+  const backdrop = createBackdrop(corners);
+  const turning = new Group(); // turns as the plane does
+  turning.matrixAutoUpdate = false;
   const wing = new Wing(uniforms);
-  world.add(ground.group);
-  scene.add(backdrop, world, wing.group);
+  scene.add(backdrop, turning, wing.group);
 
   let page: PageSize = { width: 1280, height: 800, dpr: 1 };
   let framing: Framing | null = null;
   let painted = false;
+  let mood: CabinMood = { weather: 'rain', lamp: 1, ambient: 1 };
+  let shown: Stage | null = null;
   let last = { flown: 0, rise: 0 };
   const clearColor = new Color();
 
@@ -108,26 +124,33 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
     painter.resize(page, quality);
   }
 
-  function update(m: Moment, frame: Framing): void {
-    updateAtmosphere(uniforms, m, frame, world.matrix);
-    world.matrixWorldNeedsUpdate = true;
-    locateSun(uniforms, camera, page);
-    ground.update(m, frame);
-    wing.update(m);
-    updateDaylight(light, uniforms, m, frame);
+  /** Puts a route's World outside. */
+  function show(stage: Stage): void {
+    turning.clear();
+    turning.add(stage.world.group);
+    backdrop.material = stage.backdrop;
+    painter.startAfresh();
+    shown = stage;
   }
 
-  /** Compiles every shader before it is needed, for drawing to the screen and to a texture. */
-  function warm(): void {
-    withAllShown(scene, () => {
-      painter.warm();
-      renderer.setRenderTarget(painter.wingless);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.clear();
-    });
+  function update({ world }: Stage, m: Moment, frame: Framing): void {
+    updateFlight(uniforms, m);
+    world.update(m, frame);
+    world.group.position.y = -uniforms.uHeight.value;
+    updateAttitude(uniforms, m, turning.matrix);
+    turning.matrixWorldNeedsUpdate = true;
+    locateSun(uniforms, camera, page);
+    wing.update(m);
+    updateDaylight(light, uniforms, m);
+    light.sunAmt = world.sunlight(m, frame);
+    world.tuneDaylight?.(light, m);
+    mood = world.mood(m);
+  }
+
+  /** Compiles every shader of a route before it is needed, for drawing to the screen and to a texture. */
+  function warm(stage: Stage): void {
+    painter.warm(stage);
+    withAllShown(scene, () => drawEverywhere(renderer, scene, camera, painter.wingless));
     painter.resize(page, quality);
   }
 
@@ -143,20 +166,20 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   }
 
   /** Draws the ground upside down, for wet tarmac and the river to mirror. */
-  function drawReflection(m: Moment): void {
+  function drawReflection({ world }: Stage, m: Moment): void {
     const { reflection } = painter;
     renderer.setRenderTarget(reflection);
     renderer.setClearColor(0x00_00_00, 0);
     renderer.clear();
-    if (!ground.reflects(m)) {
+    if (!world.reflects(m)) {
       return;
     }
-    withHidden([...ground.unreflected, wing.group, backdrop], () => {
-      ground.group.scale.y = -1;
+    withHidden([...world.unreflected, wing.group, backdrop], () => {
+      world.group.scale.y = -1;
       uniforms.uMirror.value = 1;
       uniforms.uResolution.value.set(reflection.width, reflection.height);
       renderer.render(scene, camera);
-      ground.group.scale.y = 1;
+      world.group.scale.y = 1;
       uniforms.uMirror.value = 0;
     });
   }
@@ -181,14 +204,19 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
     renderer.getClearColor(clearColor);
 
     const m = momentOf(s, info);
-    update(m, framing);
-    if (!painted) {
-      warm();
+    const stage = stages.for(m);
+    if (stage !== shown) {
+      show(stage);
+    }
+    update(stage, m, framing);
+    if (!stage.warm) {
+      warm(stage);
+      stage.warm = true;
     }
     const frame = painter.startFrame();
     updateMove(m);
-    drawReflection(m);
-    painter.paint(m.aloft, framing.windows);
+    drawReflection(stage, m);
+    painter.paint(stage, m.aloft, framing.windows);
     if (frame % 3 === 0 || frame < 4) {
       drawWingless();
     }
@@ -205,6 +233,7 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
     prerender,
     texture: () => (painted ? painter.wingless.texture : null),
     light: () => light,
+    mood: () => mood,
     seek: () => painter.startAfresh(),
   };
 }

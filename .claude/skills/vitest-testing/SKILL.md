@@ -44,13 +44,14 @@ import { mountFlying, screen, slider, sliderAt, slideTo } from '../support/mount
 
 Import `screen`, `within` and the type `UserEvent` from `mount.ts`, not from Testing Library. Never import `userEvent`: the mount gives you `user`.
 
-| Helper                                      | What it does                                                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------- |
-| `mountPage({ address, reducedMotion })`     | Opens the page at the gate. `address` is a query string, such as `'?flight=full'` |
-| `await mountFlying(options)`                | The same, then boards                                                             |
-| `await pressBoard(user, name?)`             | Presses Board and waits for the sound's answer                                    |
-| `await slideTo(user, slider('Shade'), 0.6)` | Drags a slider's handle, which user-event cannot do                               |
-| `slider(name)`, `sliderAt(name)`            | Finds a slider; where its handle is, as a number                                  |
+| Helper                                                          | What it does                                                                      |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `mountPage({ address, reducedMotion })`                         | Opens the page at the gate. `address` is a query string, such as `'?flight=full'` |
+| `await mountFlying(options)`                                    | The same, then boards                                                             |
+| `await pressBoard(user, name?)`                                 | Presses Board and waits for the sound's answer                                    |
+| `await slideTo(user, slider('Position along the flight'), 0.6)` | Drags a slider's handle, which user-event cannot do                               |
+| `icon(name)`, `await setLevel(user, 'Shade', 0.6)`              | Finds a control's icon; presses it, drags the slider that opens, and closes it    |
+| `slider(name)`, `sliderAt(name)`                                | Finds a slider; where its handle is, as a number                                  |
 
 Both mounts return `{ user, scene, sound, frames }`. Mount in each test, not in `beforeEach`. Nothing needs undoing: the setup file does it.
 
@@ -116,11 +117,13 @@ frames.advance(1);
 ## 5. Finding and using things
 
 ```ts
-screen.getByRole('region', { name: 'Flight from Atlanta to Savannah' }); // the start card
+screen.getByRole('region', { name: 'Departures' }); // the start card
 screen.getByRole('radio', { name: '45 min flight' });
 screen.getByRole('img', { name: /airplane window/ }); // the picture
-screen.getByRole('button', { name: 'Pause' }); // or Resume
-slider('Position along the flight'); // or Shade, Music, Plane, People, Captain
+screen.getByRole('button', { name: 'Pause' }); // or Play
+slider('Position along the flight');
+screen.getByRole('button', { name: 'Music' }); // or Plane, People, Captain, Shade: it opens slider('Music')
+screen.getByRole('radio', { name: /^Oslo to Tromsø/ });
 screen.getByText(/^Good evening, folks/); // a caption
 ```
 
@@ -131,7 +134,7 @@ await user.click(screen.getByRole('button', { name: 'Fly again' }));
 await user.keyboard(' ');
 ```
 
-A drag on the window is a pointer held down and moved. `drag` in `controls.test.ts` does it; the fake window is at 400, 100 and is 200 wide and 400 tall:
+A drag on the window is a pointer held down and moved. `drag` in `mount.ts` does it; the fake window is at 400, 100 and is 200 wide and 400 tall:
 
 ```ts
 await drag(user, [
@@ -197,7 +200,7 @@ it('can be credited', () => {
 });
 ```
 
-The timeline is tested for both flights at once, with `describe.each` over preview and full (`flight.test.ts`):
+The timeline is tested for every flight at once, with `describe.each` over preview and full of each route (`flight.test.ts`):
 
 ```ts
 it('breaks through the cloud when sky is 0', () => {

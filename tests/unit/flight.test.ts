@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFlight } from '../../src/flight.ts';
-import type { EventName, FlightKind, FlightState, Phase } from '../../src/types.ts';
+import { ROUTE_IDS, ROUTES } from '../../src/routes.ts';
+import type { EventName, FlightKind, FlightState, Phase, RouteId } from '../../src/types.ts';
 
 const PHASES: Array<Phase> = [
   'boarding',
@@ -54,13 +55,13 @@ const NAMES = Object.keys(RANGES).filter(isName);
 // k starts again in each phase, and turb steps a little at each end of the final approach
 const SMOOTH = NAMES.filter((name) => name !== 'k' && name !== 'turb');
 
-const FLIGHTS: Array<[FlightKind, number]> = [
-  ['preview', 180],
-  ['full', 2700],
-];
+const FLIGHTS = ROUTE_IDS.flatMap((route): Array<[FlightKind, RouteId, number]> => [
+  ['preview', route, 180],
+  ['full', route, ROUTES[route].minutes * 60],
+]);
 
-describe.each(FLIGHTS)('the %s flight', (kind, duration) => {
-  const flight = createFlight(kind);
+describe.each(FLIGHTS)('the %s flight to %s', (kind, route, duration) => {
+  const flight = createFlight(kind, route);
   const STEP = 0.01;
   const samples = Array.from({ length: duration / STEP + 1 }, (_, i) => flight.at(i * STEP));
   it('lasts as long as it should', () => {

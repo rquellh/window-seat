@@ -1,39 +1,37 @@
 /** What stands on the ground, and the lights on it. */
 import { DoubleSide, Group, Mesh } from 'three';
 import type { BufferGeometry, IUniform, Object3D, ShaderMaterial } from 'three';
-import { mix, mod, smoothstep } from '../math.ts';
-import type { Framing } from './framing.ts';
+import { mix, mod, smoothstep } from '../../../math.ts';
+import type { Framing } from '../../framing.ts';
 import {
   RUNWAY_REPEAT,
   STREET_REPEAT,
   createLights,
-  rampLights,
   runwayLights,
-  savannahLights,
   streetLights,
   townLights,
-  waterfrontLights,
-} from './lights.ts';
-import type { Lights } from './lights.ts';
-import { createMaterial } from './material.ts';
+} from '../../lights.ts';
+import type { Lights } from '../../lights.ts';
+import { createMaterial } from '../../material.ts';
+import { createSign } from '../../models/sign.ts';
+import { TREE_REPEAT, buildTrees } from '../../models/trees.ts';
+import type { Moment } from '../../moment.ts';
+import { MESH_FRAGMENT, MESH_VERTEX } from '../../shaders/mesh.ts';
+import { WORLD_REPEAT } from '../../uniforms.ts';
+import { rampLights, terminalLights, waterfrontLights } from './lights.ts';
 import { buildAtlanta } from './models/atlanta.ts';
 import { buildBridge } from './models/bridge.ts';
 import { buildCity } from './models/city.ts';
-import { buildSavannah } from './models/savannah.ts';
-import { createSign } from './models/sign.ts';
-import { TREE_REPEAT, buildTrees } from './models/trees.ts';
-import type { Moment } from './moment.ts';
-import { MESH_FRAGMENT, MESH_VERTEX } from './shaders/mesh.ts';
-import { WORLD_REPEAT } from './uniforms.ts';
-import type { Uniforms } from './uniforms.ts';
+import { buildTerminal } from './models/terminal.ts';
+import type { SavannahUniforms } from './uniforms.ts';
 
 export class Ground {
   readonly group = new Group();
-  readonly #uniforms: Uniforms;
+  readonly #uniforms: SavannahUniforms;
   readonly #atlanta: Mesh;
   readonly #bridge: Mesh;
   readonly #city: Mesh;
-  readonly #savannah: Mesh;
+  readonly #terminal: Mesh;
   readonly #trees: Mesh;
   readonly #treeShift: IUniform<number> = { value: 0 };
   readonly #treeStart: IUniform<number> = { value: -1e4 };
@@ -42,9 +40,9 @@ export class Ground {
   readonly #runway: Lights;
   readonly #waterfront: Lights;
   readonly #ramp: Lights;
-  readonly #savannahLights: Lights;
+  readonly #terminalLights: Lights;
 
-  constructor(uniforms: Uniforms) {
+  constructor(uniforms: SavannahUniforms) {
     this.#uniforms = uniforms;
     const shaders = { vertexShader: MESH_VERTEX, fragmentShader: MESH_FRAGMENT };
     const solid = { depthTest: true, depthWrite: true };
@@ -53,8 +51,10 @@ export class Ground {
     this.#bridge = this.#addMesh(buildBridge(), painted);
     this.#bridge.rotation.y = 0.16;
     this.#city = this.#addMesh(buildCity(), painted);
-    this.#savannah = this.#addMesh(buildSavannah(), painted);
-    this.#savannah.add(createSign(uniforms));
+    this.#terminal = this.#addMesh(buildTerminal(), painted);
+    const sign = createSign(uniforms, 'SAVANNAH');
+    sign.position.set(9, 6.65, -10.12);
+    this.#terminal.add(sign);
     const leafy = createMaterial(uniforms, shaders, {
       ...solid,
       uniforms: { ...uniforms, uShift: this.#treeShift, uTreeStart: this.#treeStart },
@@ -67,14 +67,14 @@ export class Ground {
     this.#runway = createLights(uniforms, runwayLights(), { far: 2600, repeat: RUNWAY_REPEAT });
     this.#waterfront = createLights(uniforms, waterfrontLights(), { far: 9000 });
     this.#ramp = createLights(uniforms, rampLights(), { far: 2500 });
-    this.#savannahLights = createLights(uniforms, savannahLights(), { far: 2500 });
+    this.#terminalLights = createLights(uniforms, terminalLights(), { far: 2500 });
     for (const { points } of [
       this.#towns,
       this.#streets,
       this.#runway,
       this.#waterfront,
       this.#ramp,
-      this.#savannahLights,
+      this.#terminalLights,
     ]) {
       this.group.add(points);
     }
@@ -94,7 +94,6 @@ export class Ground {
   }
 
   update(m: Moment, framing: Framing): void {
-    this.group.position.y = -this.#uniforms.uHeight.value;
     this.#updateLandmarks(m, framing);
     this.#updateTrees(m);
     this.#updateLights(m);
@@ -121,14 +120,14 @@ export class Ground {
     // the terminal ends up in your window, right of the wing
     const toEnd = plan.end - flown;
     const azimuth = mix(framing.azimuthLeft, framing.azimuthRight, 0.66);
-    this.#savannah.visible = landing && toEnd < 1500;
-    this.#savannah.position.set(toEnd + 92 / Math.tan(azimuth) - 9, 0, 92);
-    this.#uniforms.uTerminalX.value = this.#savannah.position.x;
+    this.#terminal.visible = landing && toEnd < 1500;
+    this.#terminal.position.set(toEnd + 92 / Math.tan(azimuth) - 9, 0, 92);
+    this.#uniforms.uTerminalX.value = this.#terminal.position.x;
 
     const lit: Array<[Lights, Mesh]> = [
       [this.#ramp, this.#atlanta],
       [this.#waterfront, this.#city],
-      [this.#savannahLights, this.#savannah],
+      [this.#terminalLights, this.#terminal],
     ];
     for (const [{ points }, mesh] of lit) {
       points.visible = mesh.visible;
