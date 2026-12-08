@@ -18,7 +18,7 @@ and open http://localhost:8000.
 
 ## Check it
 
-The browser and sound tests also need Google Chrome. GitHub runs all of these on every pull request.
+The browser and sound tests also need Google Chrome. GitHub runs these on every pull request, and publishes the site on every merge to main.
 
     npm test              # unit and integration tests: seconds
     npm run test:e2e      # real Chrome, desktop and phone
