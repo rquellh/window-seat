@@ -35,7 +35,9 @@ test.describe('Flight', () => {
     });
 
     if (isMobile) {
-      await test.step('The card is out of view, so the name is put on screen', async () => {
+      await test.step('The card is out of view, but the Music control names the song', async () => {
+        await flightPage.musicIcon.click();
+        await expect(flightPage.song).toBeInViewport({ ratio: 1 });
         await expect(flightPage.song).toContainText(SONGS.GATE);
       });
     }

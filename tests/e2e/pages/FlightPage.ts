@@ -14,6 +14,7 @@ export class FlightPage {
   readonly controls: Locator;
   readonly play: Locator;
   readonly way: Locator;
+  readonly change: Locator;
   readonly shade: Locator;
   readonly shadeIcon: Locator;
   readonly shadeLevel: Locator;
@@ -38,6 +39,7 @@ export class FlightPage {
     this.controls = page.getByTestId('controls');
     this.play = page.getByTestId('controls-play');
     this.way = page.getByTestId('controls-way');
+    this.change = page.getByTestId('controls-change');
     this.shade = page.getByTestId('controls-shade');
     this.shadeIcon = page.getByTestId('controls-shade-icon');
     this.shadeLevel = page.getByTestId('controls-shade-level');

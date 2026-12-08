@@ -1,6 +1,7 @@
 import { clamp } from '../math.ts';
 import { must } from '../must.ts';
 import type { Clip } from '../types.ts';
+import { CRACKLE } from '../voice.ts';
 import type { Cabin } from './cabin.ts';
 import type { Mixer } from './mixer.ts';
 import type { Studio } from './studio.ts';
@@ -76,7 +77,7 @@ export class Captain {
     }
     const { studio, speaker } = this;
     const t = Math.max(when, this.talkEnd + 0.3);
-    const start = t + 0.26;
+    const start = t + CRACKLE;
     const end = start + clip.dur + 0.1;
     studio.burst(t, speaker, {
       length: 0.016,

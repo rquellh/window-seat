@@ -3,18 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { mountFlying, screen, setLevel, slider, slideTo } from '../support/mount.ts';
 
 const WELCOME = /^Good evening, folks/;
+const LAST_WORDS = /^Little bit of rain here/;
 
 describe('captions', () => {
-  it('show what the captain says when the moment comes, then go away', async () => {
+  it('show what the captain says as he says it, then go away', async () => {
     const { frames } = await mountFlying();
     frames.advance(4);
     expect(screen.queryByText(WELCOME)).not.toBeInTheDocument();
 
     frames.advance(2);
     expect(screen.getByText(WELCOME)).toBeVisible();
+    expect(screen.queryByText(LAST_WORDS)).not.toBeInTheDocument();
 
-    frames.advance(10);
-    expect(screen.getByText(WELCOME)).not.toBeVisible();
+    frames.advance(6);
+    expect(screen.getByText(LAST_WORDS)).toBeVisible();
+    expect(screen.queryByText(WELCOME)).not.toBeInTheDocument();
+
+    frames.advance(6);
+    expect(screen.getByText(LAST_WORDS)).not.toBeVisible();
   });
 
   it('wait while paused, as the captain does', async () => {
@@ -27,7 +33,7 @@ describe('captions', () => {
 
     await user.keyboard(' ');
     frames.advance(10);
-    expect(screen.getByText(WELCOME)).not.toBeVisible();
+    expect(screen.getByText(LAST_WORDS)).not.toBeVisible();
   });
 
   it('go away when you jump somewhere else', async () => {

@@ -12,9 +12,8 @@ export function createOwnUniforms() {
     uCityX: { value: 1e5 },
     uRunwayX: { value: 1e5 },
     uTerminalX: { value: 1e5 },
-    /** How strong the northern lights are, and how far they have unfurled, 0 to 1. */
+    /** How strong the northern lights are, 0 to 1. */
     uAurora: { value: 0 },
-    uUnfurl: { value: 1 },
     /** How far above the mountains they hang; 1 is the usual height. */
     uAuroraHeight: { value: 1 },
     /** Degrees they are turned toward the back. */

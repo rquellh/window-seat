@@ -20,7 +20,7 @@ test('every flight can be chosen, boarded and flown', async ({ sitePage, isMobil
       await gatePage.waitForLoad();
       const size = await gatePage.pass.boundingBox();
       await gatePage.to[route].check();
-      expect((await flightPage.report()).route).toBe(route);
+      await expect.poll(async () => (await flightPage.report()).route).toBe(route);
       expect(await gatePage.pass.boundingBox()).toEqual(size);
     });
 

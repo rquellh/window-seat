@@ -99,6 +99,7 @@ describe('landing', () => {
     expect(screen.getByRole('radio', { name: /^Oslo to Tromsø/ })).toBeChecked();
 
     await user.click(screen.getByRole('radio', { name: /^Seattle to Juneau/ }));
+    frames.advance(2);
     await pressBoard(user);
     frames.advance(1);
 

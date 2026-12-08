@@ -6,6 +6,7 @@ import { drawPlaylist } from './music.ts';
 import { must } from './must.ts';
 import { ROUTES, ROUTE_IDS, isRouteId } from './routes.ts';
 import type {
+  Clip,
   EventName,
   FlightKind,
   FlightReport,
@@ -17,12 +18,26 @@ import type {
   Sound,
   Track,
 } from './types.ts';
-import { VOICES } from './voice.ts';
+import { CRACKLE, VOICES } from './voice.ts';
 
 /** The app's edges, which tests replace. */
 export interface Edges {
   createScene: (canvas: HTMLCanvasElement) => Scene;
   createSound: (playlist: Playlist) => Sound;
+}
+
+/** How long the page takes to fade out, in milliseconds. */
+const FADE = 400;
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+/** Calls back once this many frames have been drawn. */
+function afterFrames(count: number, callback: () => void): void {
+  requestAnimationFrame(() => (count > 1 ? afterFrames(count - 1, callback) : callback()));
 }
 
 /** Write each of these words in the element that has its name as a class. */
@@ -39,10 +54,13 @@ function find<T extends HTMLElement = HTMLElement>(id: string): T {
 
 class App {
   readonly #canvas = find<HTMLCanvasElement>('c');
+  readonly #cover = find('cover');
   readonly #pass = find('pass');
+  readonly #close = find('close');
+  readonly #changers = [find('way-from'), find('way-to')];
   readonly #form = find<HTMLFormElement>('form');
   readonly #full = find<HTMLInputElement>('full');
-  readonly #boardButton = find('board');
+  readonly #boardButton = find<HTMLButtonElement>('board');
   readonly #after = find('after');
   readonly #bar = find('bar');
   readonly #controls = [...document.querySelectorAll<HTMLElement>('.control')];
@@ -68,6 +86,11 @@ class App {
 
   #mode: Mode = 'gate';
   #route: RouteId = 'savannah';
+  /** The routes whose views are ready, and the one on its way. */
+  #ready = new Set<RouteId>();
+  #loading: RouteId | null = null;
+  /** Whether the departures board is open in flight. */
+  #choosing = false;
   #kind: FlightKind = 'preview';
   #flight = createFlight(this.#kind, this.#route);
   /** Seconds into the flight. */
@@ -84,10 +107,9 @@ class App {
   #time = 0;
   #last = performance.now();
   #sinceUpdate = 0;
-  /** Seconds until the caption goes away. */
-  #captionLeft = 0;
+  /** What the captain is saying, and how many seconds into it he is. */
+  #speech: { clip: Clip; t: number } | null = null;
   #idleTimer: ReturnType<typeof setTimeout> | undefined;
-  #songTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(edges: Edges) {
     this.#edges = edges;
@@ -108,7 +130,9 @@ class App {
     this.#tickWhenHidden();
     this.#resize();
     this.#scene.seek(this.#state());
+    this.#ready.add(this.#route);
     requestAnimationFrame(this.#frame);
+    afterFrames(4, () => this.#cover.classList.add('gone'));
   }
 
   report(): FlightReport {
@@ -143,12 +167,7 @@ class App {
       radio.value = id;
       radio.dataset.testid = `pass-to-${id}`;
       radio.ariaLabel = `${cities}, ${time}, ${view}`;
-      radio.addEventListener('change', () => {
-        if (this.#mode === 'gate') {
-          this.#chooseRoute(id);
-          this.#scene.seek(this.#state());
-        }
-      });
+      radio.addEventListener('change', () => this.#pick(id));
       find('routes').append(row);
     }
   }
@@ -168,17 +187,104 @@ class App {
       void this.#board();
     });
     find('again').addEventListener('click', () => this.#backToGate());
+    for (const changer of this.#changers) {
+      changer.addEventListener('click', () =>
+        this.#choosing ? this.#closeBoard() : this.#openBoard(),
+      );
+    }
+    this.#close.addEventListener('click', () => this.#closeBoard());
+    window.addEventListener('pointerdown', (e) => {
+      const path = e.composedPath();
+      if (![this.#pass, ...this.#changers].some((part) => path.includes(part))) {
+        this.#closeBoard();
+      }
+    });
+  }
+
+  /** Show the view from a route's gate. The first time, that takes a moment. In flight, it waits for Board. */
+  #pick(id: RouteId): void {
+    this.#showMinutes(id);
+    if (this.#mode !== 'gate') {
+      return;
+    }
+    if (this.#ready.has(id)) {
+      this.#showLoading(null);
+      this.#lookAt(id);
+      return;
+    }
+    this.#showLoading(id);
+    const stillWanted = (): boolean => this.#loading === id;
+    // a frame to show that it is loading, then those that load it
+    afterFrames(2, () => {
+      if (!stillWanted()) {
+        return;
+      }
+      this.#lookAt(id);
+      this.#ready.add(id);
+      afterFrames(3, () => {
+        if (stillWanted()) {
+          this.#showLoading(null);
+        }
+      });
+    });
+  }
+
+  #lookAt(id: RouteId): void {
+    this.#chooseRoute(id);
+    this.#scene.seek(this.#state());
+  }
+
+  #showLoading(id: RouteId | null): void {
+    this.#loading = id;
+    for (const each of ROUTE_IDS) {
+      find(`to-${each}`).parentElement?.classList.toggle('loading', each === id);
+    }
+    this.#boardButton.disabled = id !== null;
+    this.#boardButton.textContent = 'Board';
+  }
+
+  #openBoard(): void {
+    if (this.#mode === 'fly' || this.#mode === 'pause') {
+      this.#setChoosing(true);
+      find(`to-${this.#route}`).focus({ preventScroll: true });
+    }
+  }
+
+  /** Put the board away, and stay on this flight. */
+  #closeBoard(): void {
+    if (!this.#choosing) {
+      return;
+    }
+    this.#setChoosing(false);
+    find<HTMLInputElement>(`to-${this.#route}`).checked = true;
+    find<HTMLInputElement>(this.#kind).checked = true;
+    this.#showMinutes(this.#route);
+    document.querySelector<HTMLElement>(':focus')?.blur(); // so that the space bar pauses
+  }
+
+  #setChoosing(choosing: boolean): void {
+    this.#choosing = choosing;
+    this.#close.hidden = !choosing;
+    this.#pass.classList.toggle('away', !choosing);
+    for (const changer of this.#changers) {
+      changer.ariaExpanded = String(choosing);
+    }
+    this.#wake();
+  }
+
+  #showMinutes(id: RouteId): void {
+    find('minutes').textContent = `${ROUTES[id].minutes} min flight`;
   }
 
   #chooseRoute(id: RouteId): void {
     this.#route = id;
     this.#flight = createFlight(this.#kind, id);
-    const { from, to, minutes } = ROUTES[id];
+    const { from, to } = ROUTES[id];
     find<HTMLInputElement>(`to-${id}`).checked = true;
     fill(this.#after, { from: from.code, to: to.code, cities: this.#cities() });
-    find('minutes').textContent = `${minutes} min flight`;
+    this.#showMinutes(id);
     find('way-from').textContent = from.city;
-    find('way-to').textContent = to.city;
+    must(find('way-to').querySelector('span')).textContent = to.city;
   }
 
   /** Such as Atlanta to Savannah. */
@@ -311,6 +417,8 @@ class App {
       }
       if (e.code === 'Escape' && this.#open) {
         this.#escape();
+      } else if (e.code === 'Escape') {
+        this.#closeBoard();
       }
     });
     for (const link of [this.#songName, this.#cardLink]) {
@@ -358,29 +466,45 @@ class App {
     if (!clip || this.#captainIsOff()) {
       return;
     }
-    this.#caption.textContent = clip.text;
-    this.#caption.classList.add('on');
-    this.#captionLeft = clip.dur + 1.5;
+    this.#speech = { clip, t: -CRACKLE };
+  }
+
+  /** Captions what the captain is saying, a line at a time. */
+  #listen(dt: number): void {
+    if (!this.#speech) {
+      return;
+    }
+    this.#speech.t += dt;
+    const { clip, t } = this.#speech;
+    if (t > clip.dur + 1.5) {
+      this.#hush();
+      return;
+    }
+    const line = clip.lines.findLast(([at]) => at <= t);
+    if (line && !(this.#caption.matches('.on') && this.#caption.textContent === line[1])) {
+      this.#caption.textContent = line[1];
+      this.#caption.classList.add('on');
+    }
   }
 
   #hush(): void {
-    this.#captionLeft = 0;
+    this.#speech = null;
     this.#caption.classList.remove('on');
   }
 
-  /** Links to the song's own page: from its card in the seat pocket or, if that is out of view, from its name on screen. */
+  /** Links to the song's own page: from its card in the seat pocket, and from its name beside the Music slider. */
   #linkSong(): void {
     const song = this.#song;
     const card = this.#scene.card();
     const name = this.#songName;
     const link = this.#cardLink;
     link.hidden = !song || !card?.shown;
-    name.hidden = !song || !link.hidden;
+    name.hidden = !song;
     if (!song) {
       return;
     }
     name.href = song.url;
-    name.textContent = name.hidden ? '' : `${song.title} by ${song.artist}`;
+    fill(name, { title: song.title, artist: song.artist });
     link.href = song.url;
     link.title = `${song.title} by ${song.artist} (${song.license})`;
     if (card) {
@@ -394,22 +518,17 @@ class App {
     }
   }
 
-  /** When the song changes. If its name is on screen, it stays a while, then comes and goes with the controls. */
+  /** When the song changes. */
   #nameSong(): void {
     const playing = this.#sound.playing();
     if (playing === this.#song) {
       return;
     }
-    const name = this.#songName;
     this.#song = playing;
-    clearTimeout(this.#songTimer);
-    name.classList.remove('on');
     if (playing) {
       this.#heard.add(playing.title);
     }
     this.#linkSong();
-    name.classList.add('on');
-    this.#songTimer = setTimeout(() => name.classList.remove('on'), 7000);
   }
 
   /** Show the controls, until the visitor has done nothing for a while. */
@@ -417,7 +536,7 @@ class App {
     document.body.classList.remove('idle');
     clearTimeout(this.#idleTimer);
     this.#idleTimer = setTimeout(() => {
-      if (this.#mode === 'fly') {
+      if (this.#mode === 'fly' && !this.#choosing) {
         document.body.classList.add('idle');
       }
     }, 5000);
@@ -438,25 +557,99 @@ class App {
   }
 
   async #board(): Promise<void> {
+    if (this.#choosing) {
+      await this.#changeFlight();
+      return;
+    }
     if (this.#mode !== 'gate') {
       return;
     }
     this.#mode = 'boarding';
-    this.#kind = this.#full.checked ? 'full' : 'preview';
-    this.#flight = createFlight(this.#kind, this.#route);
+    this.#boardButton.textContent = 'Boarding…';
+    this.#prepare(this.#route);
+    if (await this.#startSound(this.#state())) {
+      this.#leaveGate();
+    } else {
+      this.#mode = 'gate';
+    }
+  }
+
+  /** From a flight to the one picked on the board, behind the loading screen. */
+  async #changeFlight(): Promise<void> {
+    const route = must(ROUTE_IDS.find((id) => find<HTMLInputElement>(`to-${id}`).checked));
+    this.#mode = 'boarding';
+    this.#setChoosing(false);
+    this.#openSlider(null);
+    this.#hush();
+    this.#cover.classList.remove('gone');
+    this.#renewSound();
+    // now, while the click still counts
+    const starting = this.#startSound({
+      ...createFlight(this.#chosenKind(), route).at(0),
+      shade: 0,
+    });
+    await wait(FADE);
+    const started = await starting;
+    this.#chooseRoute(route);
+    this.#prepare(route);
+    this.#scene.seek(this.#state());
+    this.#move(this.#way, 0);
+    this.#play.ariaLabel = 'Pause';
+    afterFrames(4, () => {
+      this.#cover.classList.add('gone');
+      if (started) {
+        this.#leaveGate();
+      } else {
+        this.#waitAtGate();
+      }
+    });
+  }
+
+  #chosenKind(): FlightKind {
+    return this.#full.checked ? 'full' : 'preview';
+  }
+
+  /** Back to the start, for a flight along this route. */
+  #prepare(route: RouteId): void {
+    this.#kind = this.#chosenKind();
+    this.#flight = createFlight(this.#kind, route);
     this.#t = 0;
     this.#nextEvent = 0;
     this.#shade = 0;
     this.#move(this.#shadeSlider, 0);
+  }
+
+  /** False, saying so on the button, if it cannot. */
+  async #startSound(state: SceneState): Promise<boolean> {
     try {
-      await this.#sound.start(this.#state());
+      await this.#sound.start(state);
     } catch {
-      this.#mode = 'gate';
       this.#boardButton.textContent = 'Sound could not start. Try again';
-      return;
+      return false;
     }
     this.#boardButton.textContent = 'Board';
     this.#setLevels();
+    return true;
+  }
+
+  /** New songs. */
+  #renewSound(): void {
+    this.#sound.close();
+    this.#playlist = drawPlaylist({ heard: this.#heard.titles });
+    this.#sound = this.#edges.createSound(this.#playlist);
+    this.#song = null;
+    this.#linkSong();
+  }
+
+  #waitAtGate(): void {
+    this.#ready = new Set([this.#route]);
+    this.#bar.hidden = true;
+    this.#resize();
+    this.#pass.classList.remove('away');
+    this.#mode = 'gate';
+  }
+
+  #leaveGate(): void {
     if (this.#startAt > 0) {
       this.#seekTo(Math.min(this.#startAt, this.#flight.duration - 1));
     } else {
@@ -473,6 +666,7 @@ class App {
   }
 
   #arrive(): void {
+    this.#closeBoard();
     this.#mode = 'landed';
     this.#sound.finish();
     this.#wake();
@@ -490,11 +684,8 @@ class App {
     this.#after.hidden = true;
     this.#pass.ariaLabel = 'Departures';
     this.#chooseRoute(this.#route);
-    this.#sound.close();
-    this.#playlist = drawPlaylist({ heard: this.#heard.titles });
-    this.#sound = this.#edges.createSound(this.#playlist);
-    this.#song = null;
-    this.#linkSong();
+    this.#renewSound();
+    this.#ready = new Set([this.#route]);
     this.#t = 0;
     this.#shade = 0;
     this.#scene.seek(this.#state());
@@ -539,12 +730,7 @@ class App {
       return 0;
     }
     this.#time += dt;
-    if (this.#captionLeft > 0) {
-      this.#captionLeft -= dt;
-      if (this.#captionLeft <= 0) {
-        this.#hush();
-      }
-    }
+    this.#listen(dt);
     if (this.#mode === 'fly') {
       this.#fly(dt);
     }

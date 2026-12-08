@@ -68,7 +68,7 @@ varying vec3 vAt;
 varying float vAlong, vDepth, vLevel, vSheet;
 varying vec2 vRays;
 uniform sampler2D uPicture;
-uniform float uGain, uSeed, uAurora, uUnfurl, uMirror, uTall;
+uniform float uGain, uSeed, uAurora, uMirror, uTall;
 ${COLOR_MATH}
 ${FOG}
 
@@ -88,14 +88,12 @@ void main() {
   float threads = texture2D(uNoise, vec2(s * 3.1 - uTime * 0.008, 0.33 + vSheet * 0.04)).b;
   float rays = clamp((middle - 0.5) * 2.2 + (fine - 0.5) * 1.9 + (threads - 0.5) * 1.0 + 0.48, 0.0, 1.0);
   float strong = smoothstep(0.34, 0.62, broad + (middle - 0.5) * 0.25);
-  // It unfurls from one end, and upward.
-  float open = smoothstep(0.0, 0.35, uUnfurl * 1.35 - u);
   // It frays at its ends.
   float ends = smoothstep(0.0, 0.3, u + (fine - 0.5) * 0.3) * smoothstep(1.0, 0.72, u + (fine - 0.5) * 0.3)
     * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u);
 
   float h = vAt.y - (middle - 0.5) * 0.9 - (fine - 0.5) * 0.3;
-  float reach = uTall * mix(0.10, 0.44, rays * mix(0.45, 1.0, strong)) * (0.25 + 0.75 * open);
+  float reach = uTall * mix(0.10, 0.44, rays * mix(0.45, 1.0, strong));
   float over = max(h, 0.0);
   float edge = smoothstep(-0.12, mix(3.2, 0.22, vLevel), h);
   float body = edge * exp(-over * over / (reach * reach) * 0.5 - over / reach * 0.7) * mix(0.16, 1.0, rays);
@@ -109,7 +107,7 @@ void main() {
   color = mix(color, vec3(0.30, 0.42, 1.0), smoothstep(2.6, 5.6, tint));
   color = mix(color, vec3(0.86, 0.30, 0.92) * 1.15, smoothstep(4.2, 8.5, tint));
   color = mix(color, vec3(0.70, 1.0, 0.70), rim * 0.5 * strong);
-  vec3 col = color * light * uGain * uAurora * open * clear;
+  vec3 col = color * light * uGain * uAurora * clear;
   col = 1.0 - exp(-col * 1.5);
   if (uMirror > 0.5) {
     gl_FragColor = vec4(col, 0.0);
