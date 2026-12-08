@@ -1,4 +1,5 @@
 import { mix } from '../math.ts';
+import { ROUTES } from '../routes.ts';
 import type { Phase, FlightState } from '../types.ts';
 import type { Turn } from './dials.ts';
 import { makeLoop } from './samples.ts';
@@ -181,7 +182,8 @@ export class Cabin {
     const wind = 0.003 * speed + (inCloud ? 0.1 : 0.03) * cloud;
     turn(levels.wind.gain, wind + (phase === 'final' ? 0.015 : 0), 0.4);
     turn(windTone.frequency, 3800 + 2600 * cloud, 0.5);
-    turn(levels.rain.gain, 0.62 * state.rain * (reached(state, 'cloud') ? 0.6 : 1), 0.4);
+    const rain = ROUTES[state.route].weather === 'rain' ? state.rain : 0; // snow makes no sound
+    turn(levels.rain.gain, 0.62 * rain * (reached(state, 'cloud') ? 0.6 : 1), 0.4);
     this.mixRecorded(state, turn);
     this.mixRumble(state, turn);
 

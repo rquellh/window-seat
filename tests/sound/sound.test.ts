@@ -99,7 +99,9 @@ for (const kind of FLIGHTS) {
     baseURL,
   }) => {
     await openBlank(page, baseURL!);
-    const top = createFlight(kind).events.find((event) => event.name === 'breakthrough')!.t;
+    const top = createFlight(kind, 'savannah').events.find(
+      (event) => event.name === 'breakthrough',
+    )!.t;
     for (const track of TRACKS.filter(({ beat }) => beat !== undefined)) {
       const gate = track.title === 'Foggy Window' ? 'blue-skies' : 'foggy-window';
       const sound = await render(page, {

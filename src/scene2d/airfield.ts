@@ -2,7 +2,7 @@ import { createFlight } from '../flight.ts';
 /** The ground at either airport. Distances out from the window are in `z`, where 1 is close. */
 import { mod, smoothstep } from '../math.ts';
 import { must } from '../must.ts';
-import type { FlightKind, SceneState } from '../types.ts';
+import type { SceneState } from '../types.ts';
 import type { Stop } from './canvas.ts';
 import { FULL_TURN } from './canvas.ts';
 import { blend, css } from './color.ts';
@@ -250,21 +250,11 @@ export function drawAirfield(stage: Stage, frame: Frame, alpha: number): void {
   ctx.globalAlpha = 1;
 }
 
-/** Seconds from touchdown to the end. */
-function rolloutSeconds(kind: FlightKind): number {
-  const { events, duration } = createFlight(kind);
-  return duration - must(events.find((event) => event.name === 'touchdown')).t;
-}
-
-const ROLLOUT: Record<FlightKind, number> = {
-  preview: rolloutSeconds('preview'),
-  full: rolloutSeconds('full'),
-};
-
 /** How much farther the plane rolls; it stops in front of the terminal. */
-function distanceLeft({ t, p, phase, k }: SceneState): number {
-  const kind = p > 0 && t / p > 500 ? 'full' : 'preview';
-  const length = 0.35 * ROLLOUT[kind];
+function distanceLeft({ kind, route, phase, k }: SceneState): number {
+  const { events, duration } = createFlight(kind, route);
+  const touchdown = must(events.find((event) => event.name === 'touchdown')).t;
+  const length = 0.35 * (duration - touchdown);
   if (phase === 'rollout') {
     return length * (0.5 - (k - k * k * k + (k * k * k * k) / 2));
   }

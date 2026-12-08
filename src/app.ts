@@ -4,23 +4,32 @@ import { Heard } from './heard.ts';
 import { clamp } from './math.ts';
 import { drawPlaylist } from './music.ts';
 import { must } from './must.ts';
+import { ROUTES, ROUTE_IDS, isRouteId } from './routes.ts';
 import type {
   EventName,
   FlightKind,
   FlightReport,
   Mode,
   Playlist,
+  RouteId,
   Scene,
   SceneState,
   Sound,
   Track,
 } from './types.ts';
-import { CLIPS } from './voice.ts';
+import { VOICES } from './voice.ts';
 
 /** The app's edges, which tests replace. */
 export interface Edges {
   createScene: (canvas: HTMLCanvasElement) => Scene;
   createSound: (playlist: Playlist) => Sound;
+}
+
+/** Write each of these words in the element that has its name as a class. */
+function fill(place: ParentNode, words: Record<string, string>): void {
+  for (const [name, text] of Object.entries(words)) {
+    must(place.querySelector(`.${name}`)).textContent = text;
+  }
 }
 
 /** An element the page must have. */
@@ -32,10 +41,11 @@ class App {
   readonly #canvas = find<HTMLCanvasElement>('c');
   readonly #pass = find('pass');
   readonly #form = find<HTMLFormElement>('form');
-  readonly #full = find<HTMLInputElement>('p45');
+  readonly #full = find<HTMLInputElement>('full');
   readonly #boardButton = find('board');
   readonly #after = find('after');
   readonly #bar = find('bar');
+  readonly #controls = [...document.querySelectorAll<HTMLElement>('.control')];
   readonly #play = find('play');
   readonly #way = find<HTMLInputElement>('way');
   readonly #shadeSlider = find<HTMLInputElement>('shade');
@@ -51,20 +61,23 @@ class App {
   readonly #edges: Edges;
   readonly #scene: Scene;
   readonly #heard = new Heard();
-  /** ?flight=preview or full picks the flight; ?at=seconds and ?songs=slug,slug are for the first one only. */
+  /** ?to= a route and ?flight=preview or full pick the flight; ?at=seconds and ?songs=slug,slug are for the first one only. */
   readonly #link = new URLSearchParams(location.search);
   #playlist: Playlist;
   #sound: Sound;
 
   #mode: Mode = 'gate';
+  #route: RouteId = 'savannah';
   #kind: FlightKind = 'preview';
-  #flight = createFlight(this.#kind);
+  #flight = createFlight(this.#kind, this.#route);
   /** Seconds into the flight. */
   #t = 0;
   /** Where the first flight starts. */
   #startAt = 0;
   #nextEvent = 0;
   #shade = 0;
+  /** The control whose slider is open. */
+  #open: HTMLElement | null = null;
   #drag: { y: number; shade: number } | null = null;
   #song: Track | null = null;
   /** Seconds the picture has been running. */
@@ -85,9 +98,11 @@ class App {
   }
 
   start(): void {
+    this.#listRoutes();
     this.#readLink();
     this.#listenToCard();
     this.#listenToControls();
+    this.#listenToSliders();
     this.#listenToWindow();
     this.#listenToVisitor();
     this.#tickWhenHidden();
@@ -99,6 +114,7 @@ class App {
   report(): FlightReport {
     return {
       mode: this.#mode,
+      route: this.#route,
       kind: this.#kind,
       t: this.#t,
       duration: this.#flight.duration,
@@ -113,7 +129,33 @@ class App {
     };
   }
 
+  /** Put every route on the departures board. */
+  #listRoutes(): void {
+    const { content } = find<HTMLTemplateElement>('route');
+    for (const id of ROUTE_IDS) {
+      const { from, to, minutes, view } = ROUTES[id];
+      const cities = `${from.city} to ${to.city}`;
+      const time = `${minutes} min`;
+      const row = document.importNode(content, true);
+      fill(row, { from: from.code, to: to.code, cities, time, view });
+      const radio = must(row.querySelector('input'));
+      radio.id = `to-${id}`;
+      radio.value = id;
+      radio.dataset.testid = `pass-to-${id}`;
+      radio.ariaLabel = `${cities}, ${time}, ${view}`;
+      radio.addEventListener('change', () => {
+        if (this.#mode === 'gate') {
+          this.#chooseRoute(id);
+          this.#scene.seek(this.#state());
+        }
+      });
+      find('routes').append(row);
+    }
+  }
+
   #readLink(): void {
+    const to = this.#link.get('to') ?? '';
+    this.#chooseRoute(isRouteId(to) ? to : this.#route);
     this.#startAt = Number(this.#link.get('at')) || 0;
     if (this.#link.get('flight') === 'full') {
       this.#full.checked = true;
@@ -128,9 +170,32 @@ class App {
     find('again').addEventListener('click', () => this.#backToGate());
   }
 
+  #chooseRoute(id: RouteId): void {
+    this.#route = id;
+    this.#flight = createFlight(this.#kind, id);
+    const { from, to, minutes } = ROUTES[id];
+    find<HTMLInputElement>(`to-${id}`).checked = true;
+    fill(this.#after, { from: from.code, to: to.code, cities: this.#cities() });
+    find('minutes').textContent = `${minutes} min flight`;
+    find('way-from').textContent = from.city;
+    find('way-to').textContent = to.city;
+  }
+
+  /** Such as Atlanta to Savannah. */
+  #cities(): string {
+    const { from, to } = ROUTES[this.#route];
+    return `${from.city} to ${to.city}`;
+  }
+
   #listenToControls(): void {
-    this.#play.addEventListener('click', () => this.#togglePause());
+    this.#play.addEventListener('click', (e) => {
+      this.#togglePause();
+      if (e.detail > 0) {
+        this.#play.blur(); // it was clicked, not pressed with a key: so that the space bar pauses
+      }
+    });
     this.#way.addEventListener('input', () => {
+      this.#mark(this.#way);
       if (this.#mode === 'fly' || this.#mode === 'pause') {
         const { duration } = this.#flight;
         this.#seekTo(Math.min(Number(this.#way.value) * duration, duration - 3));
@@ -143,6 +208,71 @@ class App {
     for (const slider of sliders) {
       slider.addEventListener('input', () => this.#setLevels());
     }
+  }
+
+  /** Each icon opens a slider above it, one at a time. A touch anywhere else closes it. */
+  #listenToSliders(): void {
+    this.#mark(this.#way);
+    for (const control of this.#controls) {
+      const icon = must(control.querySelector('button'));
+      const slider = must(control.querySelector('input'));
+      icon.addEventListener('click', (e) => {
+        this.#openSlider(control === this.#open ? null : control);
+        if (this.#open) {
+          slider.focus();
+        } else if (e.detail > 0) {
+          icon.blur(); // so that the space bar pauses
+        }
+      });
+      slider.addEventListener('input', () => this.#mark(slider));
+      slider.addEventListener('keydown', (e) => this.#nudge(slider, e));
+      this.#mark(slider);
+    }
+    for (const type of ['pointerdown', 'focusin']) {
+      window.addEventListener(type, (e) => {
+        if (this.#open && !e.composedPath().includes(this.#open)) {
+          this.#openSlider(null);
+        }
+      });
+    }
+  }
+
+  #openSlider(control: HTMLElement | null): void {
+    this.#open = control;
+    for (const each of this.#controls) {
+      must(each.querySelector('button')).ariaExpanded = String(each === control);
+      must(each.querySelector<HTMLElement>('.slide')).hidden = each !== control;
+    }
+  }
+
+  /** Escape closes the slider. If the keyboard was on it, that goes back to its icon. */
+  #escape(): void {
+    const back = this.#open?.querySelector('input:focus-visible') && this.#open;
+    this.#openSlider(null);
+    back?.querySelector('button')?.focus();
+  }
+
+  /** The arrow keys on an upright slider, which browsers disagree about: up is more, but a shade comes down. */
+  #nudge(slider: HTMLInputElement, e: KeyboardEvent): void {
+    const up = slider === this.#shadeSlider ? -5 : 5;
+    const steps = { ArrowUp: up, ArrowDown: -up, ArrowRight: 5, ArrowLeft: -5 }[e.key];
+    if (steps) {
+      e.preventDefault();
+      slider.stepUp(steps);
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  /** Show where a slider is, on the line or under its icon. */
+  #mark(slider: HTMLInputElement): void {
+    const control = slider.closest<HTMLElement>('.control');
+    (control ?? slider).style.setProperty('--at', slider.value);
+    control?.classList.toggle('off', slider !== this.#shadeSlider && Number(slider.value) === 0);
+  }
+
+  #move(slider: HTMLInputElement, value: number): void {
+    slider.value = String(value);
+    this.#mark(slider);
   }
 
   /** Dragging on the window moves its shade. */
@@ -162,7 +292,7 @@ class App {
       }
       const moved = (e.clientY - this.#drag.y) / this.#scene.shadeRect().h;
       this.#shade = clamp(this.#drag.shade + moved);
-      this.#shadeSlider.value = String(this.#shade);
+      this.#move(this.#shadeSlider, this.#shade);
     });
     for (const type of ['pointerup', 'pointercancel']) {
       canvas.addEventListener(type, () => {
@@ -174,9 +304,13 @@ class App {
   #listenToVisitor(): void {
     window.addEventListener('keydown', (e) => {
       this.#wake();
-      if (e.code === 'Space' && e.target === document.body) {
+      const onButton = document.activeElement?.matches('a, button, [type=radio]');
+      if (e.code === 'Space' && !onButton) {
         e.preventDefault();
         this.#togglePause();
+      }
+      if (e.code === 'Escape' && this.#open) {
+        this.#escape();
       }
     });
     for (const link of [this.#songName, this.#cardLink]) {
@@ -220,7 +354,7 @@ class App {
   }
 
   #say(name: EventName): void {
-    const clip = CLIPS[name];
+    const clip = VOICES[this.#route].clips[name];
     if (!clip || this.#captainIsOff()) {
       return;
     }
@@ -290,7 +424,7 @@ class App {
   }
 
   #showPlay(): void {
-    this.#play.textContent = this.#mode === 'pause' ? 'Resume' : 'Pause';
+    this.#play.ariaLabel = this.#mode === 'pause' ? 'Play' : 'Pause';
     this.#wake();
   }
 
@@ -309,11 +443,11 @@ class App {
     }
     this.#mode = 'boarding';
     this.#kind = this.#full.checked ? 'full' : 'preview';
-    this.#flight = createFlight(this.#kind);
+    this.#flight = createFlight(this.#kind, this.#route);
     this.#t = 0;
     this.#nextEvent = 0;
     this.#shade = 0;
-    this.#shadeSlider.value = '0';
+    this.#move(this.#shadeSlider, 0);
     try {
       await this.#sound.start(this.#state());
     } catch {
@@ -344,6 +478,8 @@ class App {
     this.#wake();
     this.#form.hidden = true;
     this.#after.hidden = false;
+    this.#pass.ariaLabel = `Flight from ${this.#cities()}`;
+    this.#openSlider(null);
     this.#bar.hidden = true;
     this.#resize();
     setTimeout(() => this.#pass.classList.remove('away'), 1800);
@@ -352,6 +488,8 @@ class App {
   #backToGate(): void {
     this.#form.hidden = false;
     this.#after.hidden = true;
+    this.#pass.ariaLabel = 'Departures';
+    this.#chooseRoute(this.#route);
     this.#sound.close();
     this.#playlist = drawPlaylist({ heard: this.#heard.titles });
     this.#sound = this.#edges.createSound(this.#playlist);
@@ -422,7 +560,7 @@ class App {
       this.#sinceUpdate = 0;
       this.#sound.update(this.#state());
       this.#nameSong();
-      this.#way.value = String(this.#t / duration);
+      this.#move(this.#way, this.#t / duration);
     }
   }
 

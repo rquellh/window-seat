@@ -1,7 +1,7 @@
 /** Cloud swallowing the plane, and the flood of gold on breaking out. Shared by everything drawn. */
 export const FOG = /* glsl */ `
 uniform vec2 uResolution;
-uniform vec3 uFogColor, uFloodColor;
+uniform vec3 uFogColor, uFogFold, uFloodColor;
 uniform float uSoft, uCloud, uFlood, uTime, uFogSun, uRain;
 uniform vec4 uSunAt;
 uniform sampler2D uNoise;
@@ -45,7 +45,7 @@ vec3 fogColor(vec2 q, float thickness) {
   float fromSun = length(q - uSunAt.xy);
   vec3 tint = mix(
     uFogColor * vec3(1.04, 1.05, 1.12),
-    mix(uFogColor, vec3(0.72, 0.62, 0.74), 0.30) * vec3(0.9, 0.9, 0.98),
+    mix(uFogColor, uFogFold, 0.30) * vec3(0.9, 0.9, 0.98),
     smoothstep(0.1, 0.95, thickness)
   );
   // Dusk in the soft layer: darker below, and in its folds.

@@ -5,9 +5,11 @@ import {
   mountPage,
   pressBoard,
   screen,
+  setLevel,
   slider,
   sliderAt,
   slideTo,
+  within,
 } from '../support/mount.ts';
 import type { Mounted } from '../support/mount.ts';
 
@@ -59,7 +61,7 @@ describe('landing', () => {
   it('flies again from the start', async () => {
     const mounted = await mountFlying();
     const { user, scene, sound, frames } = mounted;
-    await slideTo(user, slider('Shade'), 1);
+    await setLevel(user, 'Shade', 1);
     await land(mounted);
 
     await user.click(screen.getByRole('button', { name: 'Fly again' }));
@@ -76,6 +78,32 @@ describe('landing', () => {
     expect(sound.status).toBe('playing');
     expect(sound.events).toEqual(['welcome']);
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
+
+  it('shows the flight flown, then goes back to its gate, where you can choose another flight', async () => {
+    const mounted = await mountFlying({ address: '?to=tromso' });
+    const { user, scene, frames } = mounted;
+    await land(mounted);
+    const notOnTheBoard = { ignore: 'label *' };
+    const card = within(screen.getByRole('region', { name: 'Flight from Oslo to Tromsø' }));
+    expect(card.getByText('OSL', notOnTheBoard)).toBeVisible();
+    expect(card.getByText('TOS', notOnTheBoard)).toBeVisible();
+    expect(card.getByText('Oslo to Tromsø', notOnTheBoard)).toBeVisible();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByText('Departures')).not.toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Fly again' }));
+    frames.advance(0.1);
+
+    expect(scene.drawn).toMatchObject({ route: 'tromso', t: 0 });
+    expect(screen.getByRole('radio', { name: /^Oslo to Tromsø/ })).toBeChecked();
+
+    await user.click(screen.getByRole('radio', { name: /^Seattle to Juneau/ }));
+    await pressBoard(user);
+    frames.advance(1);
+
+    expect(scene.drawn.route).toBe('juneau');
+    expect(scene.drawn.t).toBeCloseTo(1, 1);
   });
 
   it('flies again from the start even if the link began part way along', async () => {

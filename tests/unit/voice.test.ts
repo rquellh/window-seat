@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createFlight } from '../../src/flight.ts';
-import { CLIPS, VOICE_FILE } from '../../src/voice.ts';
+import { ROUTE_IDS } from '../../src/routes.ts';
+import { VOICES } from '../../src/voice.ts';
 
-const RECORDING = new URL(`../../public/${VOICE_FILE}`, import.meta.url);
-const clips = Object.entries(CLIPS);
+// the routes whose captain has been recorded
+const RECORDED = ROUTE_IDS.filter((route) => Object.keys(VOICES[route].clips).length > 0);
 
 /** The length of a plain WAV in seconds: the size of its data chunk over its bytes per second. */
 function wavSeconds(bytes: Buffer): number {
@@ -13,9 +14,11 @@ function wavSeconds(bytes: Buffer): number {
   return size / bytes.readUInt32LE(28);
 }
 
-describe("the captain's announcements", () => {
-  const length = wavSeconds(readFileSync(RECORDING));
-  const events = createFlight('preview').events.map((e) => e.name);
+describe.each(RECORDED)("the captain's announcements on the way to %s", (route) => {
+  const { file, clips: byName } = VOICES[route];
+  const clips = Object.entries(byName);
+  const length = wavSeconds(readFileSync(new URL(`../../public/${file}`, import.meta.url)));
+  const events = createFlight('preview', route).events.map((e) => e.name);
 
   it.each(clips)(
     '"%s" is inside the recording, has a caption, and has its moment in the flight',

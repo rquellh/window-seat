@@ -11,19 +11,21 @@ const overflow = (locator: Locator) =>
 test.describe('Layout on the phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'These are the checks for a small screen.');
 
-  test('the boarding pass and the controls fit on the screen', async ({ sitePage }) => {
+  test('the departures board and the controls fit on the screen', async ({ sitePage }) => {
     const gatePage = new GatePage(sitePage);
     const flightPage = new FlightPage(sitePage);
 
-    await test.step('The boarding pass fits', async () => {
+    await test.step('The departures board fits', async () => {
       await sitePage.goto(URLS.GATE);
       await gatePage.waitForLoad();
       await expect(gatePage.pass).toBeInViewport({ ratio: 1 });
-      await expect(gatePage.board).toBeInViewport({ ratio: 1 });
+      for (const choice of [...Object.values(gatePage.to), gatePage.board]) {
+        await expect(choice).toBeInViewport({ ratio: 1 });
+      }
     });
 
     await test.step('Nothing scrolls sideways', async () => {
-      expect(await overflow(gatePage.pass), 'sideways scroll in the boarding pass').toBe(0);
+      expect(await overflow(gatePage.pass), 'sideways scroll on the departures board').toBe(0);
       expect(await overflow(gatePage.document), 'sideways scroll at the gate').toBe(0);
     });
 
@@ -33,13 +35,20 @@ test.describe('Layout on the phone', () => {
       for (const control of [
         flightPage.play,
         flightPage.way,
-        flightPage.shade,
-        flightPage.music,
-        flightPage.plane,
-        flightPage.people,
-        flightPage.captain,
+        flightPage.shadeIcon,
+        flightPage.musicIcon,
+        flightPage.planeIcon,
+        flightPage.peopleIcon,
+        flightPage.captainIcon,
       ]) {
         await expect(control).toBeInViewport({ ratio: 1 });
+      }
+      for (const [icon, slider] of [
+        [flightPage.musicIcon, flightPage.music],
+        [flightPage.shadeIcon, flightPage.shade],
+      ] as const) {
+        await icon.click();
+        await expect(slider).toBeInViewport({ ratio: 1 });
       }
       expect(await overflow(flightPage.controls), 'sideways scroll in the controls').toBe(0);
       expect(await overflow(gatePage.document), 'sideways scroll in flight').toBe(0);

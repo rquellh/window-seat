@@ -14,18 +14,18 @@ import {
   WebGL3DRenderTarget,
   WebGLRenderTarget,
 } from 'three';
-import type { Data3DTexture, Texture, WebGLRenderer } from 'three';
+import type { Data3DTexture, WebGLRenderer } from 'three';
 /** Paints the view in shaders: sky, cloud and ground, a bit smoother with every frame. */
 import { must } from '../must.ts';
 import type { Area, PageSize } from './framing.ts';
 import { createMaterial } from './material.ts';
 import type { Quality } from './quality.ts';
-import { ALOFT_FRAGMENT } from './shaders/aloft.ts';
 import { ANTIALIAS_FRAGMENT } from './shaders/antialias.ts';
 import { FULLSCREEN_VERTEX } from './shaders/common.ts';
-import { LOW_FRAGMENT } from './shaders/low.ts';
 import { NOISE_MAP_FRAGMENT, NOISE_VOLUME_FRAGMENT, WEATHER_FRAGMENT } from './shaders/noise.ts';
+import type { Stage } from './stages.ts';
 import type { Uniforms } from './uniforms.ts';
+import type { BakeOptions } from './worlds/types.ts';
 
 /** Number `i` of a sequence that fills 0 to 1 evenly. */
 function halton(i: number, base: number): number {
@@ -70,8 +70,6 @@ export class Painter {
   readonly #current = createTarget();
   /** The smooth picture: the newest, then the one before, which is painted over next. */
   #pictures: [WebGLRenderTarget, WebGLRenderTarget] = [createTarget(), createTarget()];
-  readonly #aloft: ShaderMaterial;
-  readonly #low: ShaderMaterial;
   readonly #antialias: ShaderMaterial;
   #frame = 0;
   /** How many more frames start the picture afresh. */
@@ -82,18 +80,15 @@ export class Painter {
     this.#uniforms = uniforms;
     this.#screen.frustumCulled = false;
     this.#scene.add(this.#screen);
-    uniforms.uNoise.value = this.#bakeMap(NOISE_MAP_FRAGMENT);
-    uniforms.uWeather.value = this.#bakeMap(WEATHER_FRAGMENT);
+    uniforms.uNoise.value = this.bake(NOISE_MAP_FRAGMENT).texture;
+    uniforms.uWeather.value = this.bake(WEATHER_FRAGMENT).texture;
     uniforms.uVolume.value = this.#bakeNoiseVolume();
     renderer.setRenderTarget(null);
     this.wingless.texture.colorSpace = LinearSRGBColorSpace;
     uniforms.uReflection.value = this.reflection.texture;
     uniforms.uCurrent.value = this.#current.texture;
-    const vertexShader = FULLSCREEN_VERTEX;
-    this.#aloft = createMaterial(uniforms, { vertexShader, fragmentShader: ALOFT_FRAGMENT });
-    this.#low = createMaterial(uniforms, { vertexShader, fragmentShader: LOW_FRAGMENT });
     this.#antialias = createMaterial(uniforms, {
-      vertexShader,
+      vertexShader: FULLSCREEN_VERTEX,
       fragmentShader: ANTIALIAS_FRAGMENT,
     });
   }
@@ -115,14 +110,14 @@ export class Painter {
     this.#fresh = Math.max(this.#fresh, frames);
   }
 
-  /** Compiles every shader before it is needed. Resize afterward. */
-  warm(): void {
+  /** Compiles every shader for a route before it is needed. Resize afterward. */
+  warm({ aloft, low }: Stage): void {
     const [picture, target] = this.#pictures;
     this.#uniforms.uPicture.value = picture.texture;
     this.#uniforms.uHistory.value = picture.texture;
     this.#current.setSize(8, 8);
-    this.#pass(this.#aloft, this.#current);
-    this.#pass(this.#low, this.#current);
+    this.#pass(aloft, this.#current);
+    this.#pass(low, this.#current);
     this.#pass(this.#antialias, target);
   }
 
@@ -136,7 +131,7 @@ export class Painter {
     return this.#frame;
   }
 
-  paint(aloft: boolean, windows: Array<Area>): void {
+  paint(stage: Stage, aloft: boolean, windows: Array<Area>): void {
     const uniforms = this.#uniforms;
     uniforms.uBlend.value = aloft ? 0.06 : 0.16;
     if (this.#fresh > 0) {
@@ -144,7 +139,7 @@ export class Painter {
       this.#fresh--;
     }
     uniforms.uClip.value = aloft ? 1.5 : 1;
-    this.#paintWindows(aloft ? this.#aloft : this.#low, this.#current, windows);
+    this.#paintWindows(aloft ? stage.aloft : stage.low, this.#current, windows);
 
     const [before, next] = this.#pictures;
     this.#pictures = [next, before];
@@ -152,6 +147,29 @@ export class Painter {
     this.#paintWindows(this.#antialias, next, windows);
     uniforms.uPicture.value = next.texture;
     uniforms.uPrevious.value.copy(uniforms.uRot.value).transpose();
+  }
+
+  /** Draws a shader once, into a texture that repeats. */
+  bake(fragmentShader: string, { size = 512, uniforms = {} }: BakeOptions = {}): WebGLRenderTarget {
+    const target = new WebGLRenderTarget(size, size, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      wrapS: RepeatWrapping,
+      wrapT: RepeatWrapping,
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+      anisotropy: 8,
+    });
+    const material = new ShaderMaterial({
+      vertexShader: FULLSCREEN_VERTEX,
+      fragmentShader,
+      uniforms,
+      depthTest: false,
+    });
+    this.#pass(material, target);
+    material.dispose();
+    return target;
   }
 
   #pass(material: ShaderMaterial, target: WebGLRenderTarget, layer = 0): void {
@@ -171,27 +189,6 @@ export class Painter {
       this.#pass(material, target);
     }
     target.scissorTest = false;
-  }
-
-  #bakeMap(fragmentShader: string): Texture {
-    const target = new WebGLRenderTarget(512, 512, {
-      type: HalfFloatType,
-      depthBuffer: false,
-      wrapS: RepeatWrapping,
-      wrapT: RepeatWrapping,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-      magFilter: LinearFilter,
-      anisotropy: 8,
-    });
-    const material = new ShaderMaterial({
-      vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader,
-      depthTest: false,
-    });
-    this.#pass(material, target);
-    material.dispose();
-    return target.texture;
   }
 
   #bakeNoiseVolume(): Data3DTexture {

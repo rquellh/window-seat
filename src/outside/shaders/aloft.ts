@@ -1,9 +1,7 @@
+import type { WorldShaders } from '../worlds/types.ts';
 import { COLOR_MATH } from './common.ts';
-import { LAND } from './land.ts';
-import { SKY } from './sky.ts';
 
-/** The view from up high: sky, a sea of cloud and the far ground. Alpha is the distance, in kilometers. */
-export const ALOFT_FRAGMENT = /* glsl */ `
+const START = /* glsl */ `
 precision highp sampler3D;
 varying vec2 vUv;
 uniform vec3 uRight, uUp, uForward;
@@ -14,9 +12,9 @@ uniform sampler3D uVolume;
 uniform sampler2D uWeather;
 uniform vec3 uLightDir;
 ${COLOR_MATH}
-${SKY}
-${LAND}
+`;
 
+const PICTURE = /* glsl */ `
 const float DECK_TOP = 440.0;
 const float CLOUD_BASE = 70.0;
 const float FARTHEST = 30000.0;
@@ -141,6 +139,9 @@ void main() {
   float depthSum = 0.0;
   float weight = 0.0;
   vec3 cloudColor = vec3(0.0);
+  vec3 distantColor;
+  float distantAway;
+  float distantCover = distant(eye, ray, distantColor, distantAway);
   if (uCloudAmount > 0.003) {
     float ignored;
     float jitter = fract(gradientNoise(gl_FragCoord.xy) + uFrame * 0.61803399);
@@ -172,6 +173,10 @@ void main() {
       } else {
         gTower.w = 0.0;
       }
+    }
+    // Whatever rises through the deck hides the cloud behind it.
+    if (distantCover > 0.5) {
+      farthest = min(farthest, distantAway);
     }
     float t = nearest + jitter * (6.0 + nearest * 0.01);
     float lastStep = 0.0;
@@ -262,6 +267,7 @@ void main() {
               * uSunVis
               * (thin * (0.1 + 0.4 * forward + 0.5 * halo) + path * (0.12 + 0.6 * lit) + 0.1 * halo)
           );
+          shade = lightCloud(shade, p, ray);
           float hazeAmount = 1.0 - exp(-pow(t / 15000.0, 1.6));
           shade = mix(shade, mix(haze, uLow, 0.35), hazeAmount * mix(0.8, 0.36, smoothstep(0.0, 1.0, (p.y - 300.0) / 1500.0)));
         }
@@ -337,6 +343,10 @@ void main() {
     } else {
       behind = sunDisc(sky(ray), ray);
     }
+    if (distantCover > 0.0) {
+      behind = mix(behind, distantColor, distantCover);
+      behindDepth = mix(behindDepth, distantAway, step(0.5, distantCover));
+    }
   } else {
     behind = haze;
   }
@@ -345,3 +355,8 @@ void main() {
   gl_FragColor = vec4(col, depth * 0.001);
 }
 `;
+
+/** The view from up high: sky, a sea of cloud and the far ground. Alpha is the distance, in kilometers. */
+export function aloftFragment({ sky, land, distant }: WorldShaders): string {
+  return [START, sky, land, distant, PICTURE].join('\n');
+}

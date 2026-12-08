@@ -1,11 +1,12 @@
 # Window Seat
 
-A lofi focus piece. You sit by the window on a small jet from Atlanta to Savannah at sunset. Put on
+A lofi focus piece. You sit by the window on a small jet, from Atlanta to Savannah at sunset, Oslo to Tromsø, or
+Seattle to Juneau. Put on
 headphones, and land when the session is over. Rain on the window at the gate, a break
 through the clouds, dusk over the coast.
 
-- **Preview flight:** 3 minutes. **Full flight:** 45 minutes.
-- The music is recorded lofi by ten artists, each linked from the Now Playing card in the seat pocket. The picture is three.js, with a painted 2D fallback.
+- **Preview flight:** 3 minutes. **Full flight:** 45 minutes to Savannah, 90 to Tromsø, 25 to Juneau.
+- The music is recorded lofi by thirteen artists, each linked from the Now Playing card in the seat pocket. The picture is three.js, with a painted 2D fallback.
 
 ## Run it
 
@@ -26,8 +27,10 @@ The browser and sound tests also need Google Chrome. GitHub runs all of these on
     npm run format        # oxfmt; format:check only checks
     npm run build         # type-check and build into dist/
     npm run shots         # screenshots to look at, in tests/out/shots (on a Mac)
+    node tests/shots.ts tromso 80 143   # those seconds of one route's preview
 
-Add `?at=80` to the address to start a flight 80 seconds in, `?flight=full` for the long one, and
+Add `?at=80` to the address to start a flight 80 seconds in, `?flight=full` for the long one, `?to=tromso` for another route
+(`savannah`, `tromso` or `juneau`), and
 `?songs=foggy-window,blue-skies` to choose the songs it starts with, by file name. The second plays at the breakthrough.
 
 ## License

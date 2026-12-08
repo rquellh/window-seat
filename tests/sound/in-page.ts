@@ -5,7 +5,7 @@ import { must } from '../../src/must.ts';
 import { RECORDINGS } from '../../src/sound/cabin.ts';
 import { createEngine } from '../../src/sound/engine.ts';
 import type { FlightKind, Levels } from '../../src/types.ts';
-import { VOICE_FILE } from '../../src/voice.ts';
+import { VOICES } from '../../src/voice.ts';
 
 const RATE = 48_000;
 const WINDOW = RATE / 100;
@@ -84,7 +84,7 @@ async function renderInPage(options: RenderOptions): Promise<Rendered> {
   const playlist = drawPlaylist({ wanted });
   const files = recordings ? playlist.slice(0, 2).map((track) => track.file) : [];
   const songs = await Promise.all(files.map((file) => load(ctx, file)));
-  const flight = createFlight(kind);
+  const flight = createFlight(kind, 'savannah');
   const engine = createEngine(ctx, {
     seed: 7, // the same sound every time
     state: flight.at(from),
@@ -95,7 +95,7 @@ async function renderInPage(options: RenderOptions): Promise<Rendered> {
   engine.addRecording('plane', await load(ctx, RECORDINGS.plane));
   engine.addRecording('people', await load(ctx, RECORDINGS.people));
   if (captain) {
-    engine.setVoice(await load(ctx, VOICE_FILE));
+    engine.setVoice(await load(ctx, VOICES.savannah.file));
   }
 
   // the app's loop, ten times a second

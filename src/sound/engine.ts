@@ -1,6 +1,7 @@
 /** Mixes the whole sound of the flight. Works on any audio context: call pump() often, and it plans what comes next. */
 import { LULL } from '../music.ts';
 import type { EventName, FlightState, Levels, Playlist, ScoreSource, Track } from '../types.ts';
+import { VOICES } from '../voice.ts';
 import { Band } from './band.ts';
 import type { BandMode } from './band.ts';
 import { Cabin } from './cabin.ts';
@@ -181,7 +182,7 @@ class Engine {
     switch (name) {
       case 'welcome':
       case 'level':
-        this.captain.say(name, t);
+        this.say(name, t);
         break;
       case 'chime':
       case 'smooth':
@@ -199,7 +200,7 @@ class Engine {
         break;
       case 'descent':
         this.foley.chime(t);
-        this.captain.say(name, t + 1.5);
+        this.say(name, t + 1.5);
         break;
       case 'gear':
         this.foley.gear(t, 1);
@@ -239,7 +240,7 @@ class Engine {
     instruments.lead('bell', { note: 74, t: t + 0.85, velocity: 0.75, ...high });
     instruments.lead('bell', { note: 86, t: t + 1.5, velocity: 0.22, ...high });
     this.foley.chime(t + 2.3);
-    this.captain.say('arrive', t + 3.7);
+    this.say('arrive', t + 3.7);
     this.cabin.fadeOut(t);
     mixer.dust.gain.setTargetAtTime(0, t + 3, 2);
     const ending = this.master.ending.gain;
@@ -300,6 +301,10 @@ class Engine {
     } else {
       this.drone.fadeOut(now, turn);
     }
+  }
+
+  private say(name: EventName, when: number): void {
+    this.captain.say(VOICES[this.state.route].clips[name], when);
   }
 
   /** The breakthrough: everything stops, then the music hits. */

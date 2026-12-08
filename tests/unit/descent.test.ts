@@ -1,14 +1,18 @@
-// The way down to Savannah, as seen from the window
+// The way down, as seen from the window
 import { describe, expect, it } from 'vitest';
 import { createFlight } from '../../src/flight.ts';
 import { momentOf } from '../../src/outside/moment.ts';
-import type { FlightKind } from '../../src/types.ts';
+import { ROUTE_IDS } from '../../src/routes.ts';
+import type { FlightKind, RouteId } from '../../src/types.ts';
 
-const KINDS: Array<FlightKind> = ['preview', 'full'];
+const FLIGHTS = ROUTE_IDS.flatMap((route): Array<[FlightKind, RouteId]> => [
+  ['preview', route],
+  ['full', route],
+]);
 const STEP = 0.1;
 
-describe.each(KINDS)('coming down in the %s flight', (kind) => {
-  const flight = createFlight(kind);
+describe.each(FLIGHTS)('coming down in the %s flight to %s', (kind, route) => {
+  const flight = createFlight(kind, route);
   const timeOf = (name: string) => flight.events.find((e) => e.name === name)!.t;
   const start = timeOf('descent');
   const moments = Array.from(

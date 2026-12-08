@@ -1,4 +1,4 @@
-import { PALETTE_UNIFORMS } from './common.ts';
+import { PALETTE_UNIFORMS } from '../../../shaders/common.ts';
 
 /** Goes after COLOR_MATH. */
 export const SKY = /* glsl */ `

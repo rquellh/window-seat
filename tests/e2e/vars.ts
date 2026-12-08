@@ -5,6 +5,7 @@ export const URLS = {
   /** Songs drawn at random. */
   SHUFFLED: './',
   GATE: `?${SAME_SONGS}`,
+  GATE_TO: (route: string) => `?${SAME_SONGS}&to=${route}`,
   PREVIEW_AT: (seconds: number) => `?${SAME_SONGS}&at=${seconds}`,
   FULL_FLIGHT: (songs: Array<string>) => `?flight=full&songs=${songs.join(',')}`,
 };

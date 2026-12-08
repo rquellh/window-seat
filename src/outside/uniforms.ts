@@ -47,6 +47,8 @@ function skyUniforms() {
     uStars: uniform(0),
     uCirrus: uniform(1),
     uFogColor: vector(0.6, 0.62, 0.64),
+    /** In the folds of the cloud. */
+    uFogFold: vector(0.72, 0.62, 0.74),
     uFloodColor: vector(1, 0.67, 0.3),
     uCloud: uniform(0),
     uFlood: uniform(0),
@@ -75,21 +77,13 @@ function deckUniforms() {
   };
 }
 
-/** The ground, and what stands on it. An X is meters ahead of you. */
+/** The ground, and what stands on it. */
 function groundUniforms() {
   return {
     /** Meters flown, up to WORLD_REPEAT. */
     uFlown: uniform(0),
     uHeight: uniform(100),
     uSpeed: uniform(0),
-    uMarsh: uniform(0),
-    /** 1 at Atlanta, 0 on the way into Savannah. */
-    uAtlanta: uniform(1),
-    /** Meters flown from the gate. */
-    uApronX: uniform(0),
-    uBridgeX: uniform(1e5),
-    uRunwayX: uniform(1e5),
-    uTerminalX: uniform(1e5),
     uHazeRange: uniform(900),
     uMeshHazeRange: uniform(1000),
     uReflection: texture(),

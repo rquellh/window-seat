@@ -1,9 +1,9 @@
 /** The airport at Atlanta: the ramp you leave from, then hangars down the field. */
 import { ConeGeometry, CylinderGeometry } from 'three';
 import type { BufferGeometry } from 'three';
-import { GLOW, ModelBuilder, place } from './builder.ts';
-import { addJet } from './jet.ts';
-import type { JetSpec } from './jet.ts';
+import { GLOW, ModelBuilder, place } from '../../../models/builder.ts';
+import { addJet } from '../../../models/jet.ts';
+import type { JetSpec } from '../../../models/jet.ts';
 
 const TEAL = { tail: '#1f6f78', logo: '#8fc7c2' };
 const RUST = { tail: '#b5523e', logo: '#f0c9a0' };
