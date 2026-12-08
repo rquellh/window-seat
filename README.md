@@ -70,7 +70,7 @@ Leave it in another tab and it keeps flying. The controls fade away when you lea
 
 ## The music
 
-Thirty calm lofi songs by eleven artists, shuffled for every flight. The second one is timed so
+Forty-two calm lofi songs by seventeen artists, shuffled for every flight. The second one is timed so
 its beat lands as you come out of the clouds.
 
 ## What is recorded and what is drawn
