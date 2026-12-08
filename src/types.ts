@@ -3,6 +3,44 @@ import type { Color, Texture, Vector3 } from 'three';
 
 export type FlightKind = 'preview' | 'full';
 
+/** Where a flight goes. */
+export type RouteId = 'savannah' | 'tromso' | 'juneau';
+
+/** The weather at the gate. */
+export type Weather = 'rain' | 'snow';
+
+export interface Airport {
+  code: string;
+  city: string;
+}
+
+/** What changes through a flight: for each, the value at the start of each phase, then at the end. */
+export interface FlightKeys {
+  alt: Array<number>;
+  speed: Array<number>;
+  pitch: Array<number>;
+  engine: Array<number>;
+  rain: Array<number>;
+  sun: Array<number>;
+  music: Array<number>;
+}
+
+export interface Route {
+  from: Airport;
+  to: Airport;
+  /** How long the full flight is. */
+  minutes: number;
+  /** When each phase of it starts, in seconds, then its end. */
+  plan: Array<number>;
+  weather: Weather;
+  /** What there is to see, in a word or two. */
+  view: string;
+  /** Whatever differs from the usual flight. The takeoff roll is always the same, so keep the start and end of that. */
+  keys?: Partial<FlightKeys>;
+  /** How far the plane banks in the climb, in degrees: less shows more sky. */
+  climbBank?: number;
+}
+
 export type Phase =
   | 'boarding'
   | 'taxi'
@@ -38,6 +76,8 @@ export interface FlightEvent {
 
 /** Everything about one moment of a flight. Unless it says otherwise, a number runs from 0 to 1. */
 export interface FlightState {
+  route: RouteId;
+  kind: FlightKind;
   /** Seconds into the flight. */
   t: number;
   /** How much of the flight is done. */
@@ -54,6 +94,7 @@ export interface FlightState {
   /** Degrees; positive is right wing down, so the window looks lower. */
   bank: number;
   engine: number;
+  /** Or snow. */
   rain: number;
   /** 0 is golden hour, 1 is blue afterglow. */
   sun: number;
@@ -109,6 +150,12 @@ export interface Spot {
   off: number;
 }
 
+/** The captain's announcements on one route: a recording, and a clip of it for each. */
+export interface Voice {
+  file: string;
+  clips: Partial<Record<EventName, Clip>>;
+}
+
 /** One announcement by the captain: where it is in the recording, in seconds, and its caption. */
 export interface Clip {
   from: number;
@@ -144,6 +191,8 @@ export interface SongCard {
   song: string | null;
   /** Whether it is in view. */
   shown: boolean;
+  /** Where it is on the page, in CSS pixels. */
+  rect: Rect;
 }
 
 /** The picture. */
@@ -170,9 +219,19 @@ export interface Daylight {
   sunAmt: number;
 }
 
+/** What the world outside asks of the cabin. */
+export interface CabinMood {
+  /** What is on the windows; how much is up to the flight. */
+  weather: Weather;
+  /** How bright the reading lamp, and the light all around, are; 1 is normal. */
+  lamp: number;
+  ambient: number;
+}
+
 /** What the cabin needs to draw a frame. */
 export interface CabinFrame extends FrameInfo {
   light: Daylight;
+  mood: CabinMood;
   /** The view outside without the wing, for the raindrops to bend; null until there is one. */
   outside: Texture | null;
 }
@@ -215,6 +274,7 @@ export type Mode = 'gate' | 'boarding' | 'fly' | 'pause' | 'landed';
 /** What is going on, for tests: most of it is drawn or heard, so it is not in the page. */
 export interface FlightReport {
   mode: Mode;
+  route: RouteId;
   kind: FlightKind;
   t: number;
   duration: number;

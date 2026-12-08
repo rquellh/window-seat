@@ -1,6 +1,7 @@
-/** The in-flight radio: recorded lofi by several artists, free to use with the credit shown on the page. */
+/** The in-flight radio: recorded lofi by several artists, free to use with the credit and link on the page. */
 import { createFlight } from './flight.ts';
 import { must } from './must.ts';
+import { ROUTE_IDS } from './routes.ts';
 import type { Playlist, Spot, Track } from './types.ts';
 
 export const TRACKS: Array<Track> = [
@@ -159,6 +160,181 @@ export const TRACKS: Array<Track> = [
     gain: 1.107,
     beat: 43.32,
   },
+  {
+    file: 'music/cold-rainy.mp3',
+    title: 'Cold & Rainy',
+    dur: 148.6,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/cold-rainy',
+    gain: 0.74,
+    beat: 21.37,
+  },
+  {
+    file: 'music/walking-to-the-park-at-3-a-m.mp3',
+    title: 'Walking to the Park at 3 A.M.',
+    dur: 193.4,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/walking-to-the-park-at-3-am',
+    gain: 1.413,
+    beat: 20.81,
+  },
+  {
+    file: 'music/laundry-on-the-wire.mp3',
+    title: 'Laundry On The Wire',
+    dur: 179.5,
+    artist: 'HoliznaCC0',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/lo-fi-and-chill-collection',
+    gain: 1.142,
+    beat: 12.03,
+  },
+  {
+    file: 'music/greenery.mp3',
+    title: 'Greenery',
+    dur: 199.3,
+    artist: '1000 Handz',
+    license: 'CC BY 4.0',
+    url: 'https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-chillstudylounge-instrumentals/greenery/',
+    gain: 0.862,
+    beat: 6.91,
+  },
+  {
+    file: 'music/first-snow.mp3',
+    title: 'First Snow',
+    dur: 169.3,
+    artist: 'HoliznaCC0',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/lo-fi-and-chill-collection',
+    gain: 0.976,
+    beat: 11.74,
+  },
+  {
+    file: 'music/northbound.mp3',
+    title: 'Northbound',
+    dur: 186.2,
+    artist: '1000 Handz',
+    license: 'CC BY 4.0',
+    url: 'https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-chillstudylounge-instrumentals/northbound/',
+    gain: 0.842,
+    beat: 11.24,
+  },
+  {
+    file: 'music/cue.mp3',
+    title: 'Cue',
+    dur: 146.3,
+    artist: 'TAD',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/lofi-compilation',
+    gain: 1.22,
+    beat: 47.96,
+  },
+  {
+    file: 'music/cat-caffe.mp3',
+    title: 'Cat Caffe',
+    dur: 128.9,
+    artist: 'TAD',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/lofi-compilation',
+    gain: 1.787,
+    beat: 42.22,
+  },
+  {
+    file: 'music/chapterz.mp3',
+    title: 'Chapterz',
+    dur: 178.3,
+    artist: '1000 Handz',
+    license: 'CC BY 4.0',
+    url: 'https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-chillstudylounge-instrumentals/chapterz/',
+    gain: 0.825,
+    beat: 22.87,
+  },
+  {
+    file: 'music/now-or-never.mp3',
+    title: 'Now or Never',
+    dur: 196.7,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/now-or-never-0',
+    gain: 0.69,
+    beat: 17.72,
+  },
+  {
+    file: 'music/this-feeling.mp3',
+    title: 'This Feeling',
+    dur: 159.6,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/this-feeling',
+    gain: 0.94,
+    beat: 18.02,
+  },
+  {
+    file: 'music/chill-lofi-inspired.mp3',
+    title: 'Chill Lofi Inspired',
+    dur: 117.7,
+    artist: 'omfgdude',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/chill-lofi-inspired',
+    gain: 1.231,
+  },
+  {
+    file: 'music/taking-a-bath-and-jumping-into-bed.mp3',
+    title: 'Taking a Bath and Jumping Into Bed',
+    dur: 151.8,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/taking-a-bath-and-jumping-into-bed',
+    gain: 1.116,
+  },
+  {
+    file: 'music/trying-something-new.mp3',
+    title: 'Trying Something New',
+    dur: 162.9,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/trying-something-new',
+    gain: 0.962,
+    beat: 80.02,
+  },
+  {
+    file: 'music/im-lost-but-thats-ok.mp3',
+    title: "I'm Lost, But That's OK",
+    dur: 151.6,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/im-lost-but-thats-ok',
+    gain: 1.012,
+  },
+  {
+    file: 'music/it-was-just-a-dream.mp3',
+    title: 'It Was Just a Dream',
+    dur: 144.2,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/it-was-just-a-dream',
+    gain: 0.843,
+    beat: 16.02,
+  },
+  {
+    file: 'music/a-cup-of-tea.mp3',
+    title: 'A Cup of Tea',
+    dur: 168.1,
+    artist: 'TAD',
+    license: 'CC0',
+    url: 'https://opengameart.org/content/lofi-compilation',
+    gain: 1.068,
+  },
+  {
+    file: 'music/its-going-to-be-a-good-day.mp3',
+    title: "It's Going to Be a Good Day",
+    dur: 128.1,
+    artist: 'Purrple Cat',
+    license: 'CC BY 4.0',
+    url: 'https://opengameart.org/content/its-going-to-be-a-good-day',
+    gain: 0.795,
+  },
 ];
 
 /** Seconds of silence the sound leaves after the breakthrough. */
@@ -168,8 +344,12 @@ const OVERLAP = 3;
 /** The most seconds of the breakthrough song to play before its beat, so that it starts inside the cloud. */
 const LEAD_IN = 12;
 
-/** Seconds that the longer flight spends below the clouds. */
-const LONGEST_CLIMB = must(createFlight('full').events.find((e) => e.name === 'breakthrough')).t;
+/** The most seconds that any flight spends below the clouds. */
+const LONGEST_CLIMB = Math.max(
+  ...ROUTE_IDS.map(
+    (route) => must(createFlight('full', route).events.find((e) => e.name === 'breakthrough')).t,
+  ),
+);
 
 /** A song's name in a link. */
 export function slug(track: Track): string {

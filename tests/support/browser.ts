@@ -61,7 +61,11 @@ export class FakeScene implements Scene {
   }
 
   card(): SongCard {
-    return { song: this.#frame?.info.song?.title ?? null, shown: this.cardInView };
+    return {
+      song: this.#frame?.info.song?.title ?? null,
+      shown: this.cardInView,
+      rect: { x: 40, y: 262, w: 174, h: 80 },
+    };
   }
 
   shadeRect(): Rect {

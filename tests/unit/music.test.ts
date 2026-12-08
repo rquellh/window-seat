@@ -97,7 +97,7 @@ describe('the playlist', () => {
     const heard: Array<string> = [];
     const atBreakthrough = new Set<string>();
     const atGate = new Set<string>();
-    for (let visit = 0; visit < 60; visit++) {
+    for (let visit = 0; visit < 120; visit++) {
       const playlist = drawPlaylist({ heard, random: () => random.next() });
       const gate = playlist[0]!.title;
       const breakthrough = playlist[1]!.title;
@@ -122,7 +122,7 @@ describe('the playlist', () => {
 });
 
 describe.each(FLIGHTS)('what plays on the %s flight', (kind) => {
-  const flight = createFlight(kind);
+  const flight = createFlight(kind, 'savannah');
   const breakthrough = flight.events.find((e) => e.name === 'breakthrough')!.t;
   const STEP = 0.1;
 

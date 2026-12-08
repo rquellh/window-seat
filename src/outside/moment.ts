@@ -1,4 +1,4 @@
-import { mix, smoothstep } from '../math.ts';
+import { clamp, mix, smoothstep } from '../math.ts';
 import type { FrameInfo, Phase, SceneState } from '../types.ts';
 import { planFor } from './plan.ts';
 import type { Plan } from './plan.ts';
@@ -10,12 +10,14 @@ export interface Moment extends SceneState {
   plan: Plan;
   /** Meters flown. */
   flown: number;
-  /** Under the rain clouds at Atlanta, or in them. */
+  /** On the ground before takeoff, or on the way up to the top of the cloud. Rainy or snowy. */
   wet: boolean;
   /** Drawn as a sea of cloud from above, rather than as the ground nearby. */
   aloft: boolean;
   /** Meters above the ground, as drawn. */
   height: number;
+  /** Meters above the tops of the clouds, as drawn, when aloft. */
+  aboveClouds: number;
   /** Seconds since breaking out of the cloud; negative before it. */
   sinceBreakthrough: number;
 }
@@ -59,6 +61,18 @@ function heightOf({ phase, t, alt }: SceneState, plan: Plan, flown: number): num
   return mix(high, low, smoothstep(-0.7, 0.7, t - plan.layer));
 }
 
+/** Meters above the clouds on breaking out of them, and meters the plane sinks toward them on the way down. */
+const SKIM = 90;
+const SINK = 90;
+
+/** Climbs as steadily as an airliner, by how far it has flown, leveling off little by little. */
+function aboveCloudsAt({ phase, above }: SceneState, plan: Plan, flown: number): number {
+  const done = clamp((flown - plan.climb) / plan.climbLength);
+  const climbed = plan.climbSlope * plan.climbLength * (done - done ** 3 / 3);
+  const sunk = phase === 'descent' ? SINK * (1 - smoothstep(0, 1, above)) : 0;
+  return SKIM + climbed - sunk;
+}
+
 export function momentOf(s: SceneState, { time, reduced }: FrameInfo): Moment {
   const plan = planFor(s);
   const flown = plan.distanceAt(s.t);
@@ -72,17 +86,7 @@ export function momentOf(s: SceneState, { time, reduced }: FrameInfo): Moment {
     wet: WET_PHASES.has(s.phase),
     aloft: isAloft(s, plan),
     height: heightOf(s, plan, flown),
+    aboveClouds: aboveCloudsAt(s, plan, flown),
     sinceBreakthrough: s.t - plan.breakthrough,
   };
-}
-
-/** How strong the flood of gold is on the way out of the cloud. */
-export function goldAt({ phase, sinceBreakthrough, reduced }: Moment): number {
-  if (phase !== 'cloud' && phase !== 'climb') {
-    return 0;
-  }
-  if (phase === 'cloud' && sinceBreakthrough < -12) {
-    return 0;
-  }
-  return (1 - smoothstep(0.8, 6, sinceBreakthrough)) * (reduced ? 0.5 : 1);
 }

@@ -1,7 +1,16 @@
 import { clamp, mix, smoothstep } from './math.ts';
 /** The flight as a pure function of time, shared by picture and sound. */
 import { must } from './must.ts';
-import type { Flight, FlightEvent, FlightKind, FlightState, Phase } from './types.ts';
+import { ROUTES } from './routes.ts';
+import type {
+  Flight,
+  FlightEvent,
+  FlightKeys,
+  FlightKind,
+  FlightState,
+  Phase,
+  RouteId,
+} from './types.ts';
 
 const PHASES: Array<Phase> = [
   'boarding',
@@ -17,14 +26,11 @@ const PHASES: Array<Phase> = [
   'rollout',
 ];
 
-/** When each phase starts, in seconds, then the end. */
-const PLANS: Record<FlightKind, Array<number>> = {
-  preview: [0, 18, 27, 39, 56, 66, 84, 96, 120, 148, 168, 180],
-  full: [0, 60, 110, 132, 175, 300, 1200, 1250, 2100, 2500, 2662, 2700],
-};
+/** When each phase of the preview starts, in seconds, then the end. It is the same on every route. */
+const PREVIEW = [0, 18, 27, 39, 56, 66, 84, 96, 120, 148, 168, 180];
 
-/** The value at the start of each phase, then at the end; eased between. */
-const KEYS = {
+/** The value at the start of each phase, then at the end; eased between. A route may have its own. */
+const KEYS: FlightKeys = {
   alt: [0, 0, 0, 600, 9000, 16_000, 27_000, 27_000, 27_000, 4500, 0, 0],
   speed: [0, 0, 0.08, 0.4, 0.6, 0.8, 1, 1, 1, 0.6, 0.35, 0],
   pitch: [0, 0, 0, 10, 8, 5, 1, 1, 1, 1.5, 3, 0],
@@ -37,7 +43,10 @@ const KEYS = {
 /** Seconds it takes to come out of the top of the cloud. */
 const EMERGE = 1.8;
 
-/** How far through the descent the plane is in the middle of the cloud over Savannah. */
+/** The most seconds that the turn above the clouds takes. */
+const CLIMB_TURN = 60;
+
+/** How far through the descent the plane is in the middle of the cloud on the way down. */
 export const LAYER = 0.54;
 
 /** The takeoff roll, with the nose coming up at its end. */
@@ -53,7 +62,7 @@ function roll(k: number) {
 }
 
 /**
- * How deep in cloud. The deck lies between 3000 and 9000 ft leaving Atlanta. The soft layer over Savannah is `fromLayer`
+ * How deep in cloud. The deck lies between 3000 and 9000 ft on the way up. The soft layer on the way down is `fromLayer`
  * seconds away: for a moment it hides everything, as the view from up high gives way to the ground nearby.
  */
 function cloudAt(phase: Phase, k: number, sky: number, fromLayer: number): number {
@@ -92,20 +101,20 @@ function turbulenceAt(phase: Phase, k: number): number {
   return phase === 'final' ? 0.12 : 0;
 }
 
-/** `turn` is how far through the slow turn toward the runway the plane is. */
-function bankAt(phase: Phase, k: number, turn: number): number {
-  if (phase === 'climb') {
-    return 9 * Math.sin(Math.PI * k);
-  }
-  return turn < 1 ? 6 * Math.sin(Math.PI * turn) ** 2 : 0;
+/** The bank in a slow turn that the plane is `turn` of the way through. `most` is the steepest it gets. */
+function bankAt(turn: number, most: number): number {
+  return turn > 0 && turn < 1 ? most * Math.sin(Math.PI * turn) ** 2 : 0;
 }
 
-export function createFlight(kind: FlightKind): Flight {
-  const starts = PLANS[kind];
+export function createFlight(kind: FlightKind, route: RouteId): Flight {
+  const { plan, keys: own, climbBank = 6 } = ROUTES[route];
+  const starts = kind === 'full' ? plan : PREVIEW;
+  const keys = { ...KEYS, ...own };
   const startOf = (phase: Phase): number => must(starts[PHASES.indexOf(phase)]);
   const duration = must(starts.at(-1));
   const breakthrough = startOf('climb');
   const layer = mix(startOf('descent'), startOf('final'), LAYER);
+  const climbTurn = Math.min(startOf('turbulence') - breakthrough, CLIMB_TURN);
   const turnEnd = mix(startOf('final'), startOf('rollout'), 0.6);
   const events: Array<FlightEvent> = [
     { name: 'welcome', t: 5 },
@@ -133,25 +142,27 @@ export function createFlight(kind: FlightKind): Flight {
     const sky = t - breakthrough;
     const key = (values: Array<number>): number =>
       mix(must(values[i]), must(values[i + 1]), smoothstep(0, 1, k));
-    const sun = key(KEYS.sun);
+    const sun = key(keys.sun);
     return {
+      route,
+      kind,
       t,
       p: t / duration,
       phase,
       k,
-      alt: key(KEYS.alt),
-      speed: key(KEYS.speed),
-      pitch: key(KEYS.pitch),
-      engine: key(KEYS.engine),
-      rain: key(KEYS.rain),
+      alt: key(keys.alt),
+      speed: key(keys.speed),
+      pitch: key(keys.pitch),
+      engine: key(keys.engine),
+      rain: key(keys.rain),
       sun,
-      music: phase === 'climb' ? 0.12 + 0.88 * clamp(sky / EMERGE) : key(KEYS.music),
+      music: phase === 'climb' ? 0.12 + 0.88 * clamp(sky / EMERGE) : key(keys.music),
       ...(phase === 'roll' && roll(k)),
       cloud: cloudAt(phase, k, sky, t - layer),
       above: aboveAt(phase, k, sky),
       deckOpen: phase === 'cruise2' ? k : Number(t >= startOf('descent')),
       turb: turbulenceAt(phase, k),
-      bank: bankAt(phase, k, clamp((t - layer) / (turnEnd - layer))),
+      bank: bankAt(sky / climbTurn, climbBank) + bankAt((t - layer) / (turnEnd - layer), 6),
       sky,
       gear: phase === 'final' ? k > 0.02 : t < startOf('cloud') || phase === 'rollout',
       belt: t < startOf('cruise') || phase === 'turbulence' || t >= startOf('descent'),

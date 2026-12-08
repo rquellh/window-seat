@@ -6,13 +6,15 @@ Strict TypeScript, Vite and three.js. `README.md` covers running and testing.
 
 - `index.html`: the page's markup and styles; `src/app.ts`: start card, controls, main loop
 - `src/types.ts`: the shapes the modules hand each other, such as `FlightState`, `Scene` and `Sound`
-- `src/flight.ts`: the timeline, a pure function of time (preview 180 s, full 2700 s), and its events
+- `src/flight.ts`: the timeline, a pure function of time (preview 180 s; a full one is as long as its route says), and its events
+- `src/routes.ts`: where you can fly, and how each flight differs
 - `src/view.ts`: the shared camera
-- `src/outside/`: sky, clouds, ground, wing
+- `src/outside/`: sky, clouds, ground, wing. `worlds/` has what each route shows: `worlds/types.ts` says how to make one
 - `src/cabin/`: interior, shade, rain on the window, the seat-pocket cards (the music one shows the current song)
 - `src/scene.ts`: combines outside and cabin; falls back to `src/scene2d/` if WebGL fails
 - `src/sound/`: cabin sound and mixing (Web Audio), plus a generated score that plays only if the recordings fail
-- `src/music.ts` and `public/music/`: the recorded playlist, its timing and credits; `src/voice.ts` and `public/voice.wav`: the captain
+- `src/music.ts` and `public/music/`: the recorded playlist, its timing and credits; `src/voice.ts` and `public/voice*.wav`: the captain, one
+  recording a route
 
 ## Coordinates
 

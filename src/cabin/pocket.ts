@@ -1,7 +1,9 @@
 /** The seat pocket: a magazine, the music booklet and the safety card, tucked behind its cloth. */
 import { DoubleSide, PlaneGeometry, Vector3 } from 'three';
-import type { Camera, Group, Mesh, Texture } from 'three';
+import type { Group, Mesh, Texture } from 'three';
+import { must } from '../must.ts';
 import type { SongCard, Track } from '../types.ts';
+import type { View } from '../view.ts';
 import { createGuide, paintMagazine, paintSafetyCard } from './cards.ts';
 import { float } from './glsl.ts';
 import type { Kit } from './kit.ts';
@@ -99,13 +101,18 @@ export function addPouch(kit: Kit, seat: Group): void {
   addMesh(seat, bandGeometry(), kit.surface({ ...look, color: '#55697f' }));
 }
 
-/** The booklet's top left corner. */
-const CORNER = new Vector3(-0.054, 0.0595, 0);
+/** The corners of the part of the booklet above the pocket, the top left one first. */
+const CORNERS = [
+  [-0.054, 0.0595],
+  [0.054, 0.0595],
+  [-0.054, 0.012],
+  [0.054, 0.012],
+] as const;
 
 export interface Pocket {
   /** Puts a song on the booklet. */
   show(song: Track | null): void;
-  card(camera: Camera): SongCard;
+  card(view: View): SongCard;
 }
 
 export function createPocket(kit: Kit, seat: Group): Pocket {
@@ -150,12 +157,14 @@ export function createPocket(kit: Kit, seat: Group): Pocket {
     guide.paint(song);
   }
 
-  function card(camera: Camera): SongCard {
+  function card(view: View): SongCard {
     booklet.updateWorldMatrix(true, false);
-    const corner = CORNER.clone().applyMatrix4(booklet.matrixWorld).project(camera);
+    const corners = CORNERS.map(([x, y]) => new Vector3(x, y, 0).applyMatrix4(booklet.matrixWorld));
+    const corner = must(corners[0]).clone().project(view.camera);
     return {
       song: shownSong?.title ?? null,
       shown: Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1,
+      rect: view.box(corners),
     };
   }
 

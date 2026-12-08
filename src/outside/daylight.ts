@@ -1,9 +1,7 @@
 /** The light that comes in through the window. */
 import { Color, SRGBColorSpace, Vector3 } from 'three';
-import { clamp, mix, smoothstep } from '../math.ts';
+import { clamp } from '../math.ts';
 import type { Daylight } from '../types.ts';
-import { sunElevation } from './atmosphere.ts';
-import type { Framing } from './framing.ts';
 import type { Moment } from './moment.ts';
 import type { Uniforms } from './uniforms.ts';
 
@@ -16,26 +14,10 @@ export function createDaylight(): Daylight {
   };
 }
 
-function sunAmount(uniforms: Uniforms, m: Moment, framing: Framing): number {
-  if (m.phase === 'cloud') {
-    return 0.25 * smoothstep(600, 9000, m.alt);
-  }
-  if (m.wet) {
-    return 0.08;
-  }
-  const up = smoothstep(-1.2, 1.6, sunElevation(m, framing));
-  const direct = (1 - m.cloud) * up * mix(1, 0.75, smoothstep(0.2, 0.6, m.sun));
-  return clamp(direct + uniforms.uFlood.value * 0.25);
-}
-
 const FLOOD_LIGHT = new Vector3(1, 0.87, 0.6);
 
-export function updateDaylight(
-  light: Daylight,
-  uniforms: Uniforms,
-  m: Moment,
-  framing: Framing,
-): void {
+/** Sets all of it but the amount of sun, which is up to the World. */
+export function updateDaylight(light: Daylight, uniforms: Uniforms, m: Moment): void {
   const horizon = uniforms.uHorizon.value;
   const below = m.aloft ? uniforms.uCloudMid.value : uniforms.uLandLight.value;
   const sky = new Vector3()
@@ -50,5 +32,4 @@ export function updateDaylight(
   const sun = uniforms.uGlow.value.clone().lerp(horizon, 0.45);
   light.sun.setRGB(sun.x, sun.y, sun.z, SRGBColorSpace);
   light.sunDir.copy(uniforms.uSunInCabin.value);
-  light.sunAmt = sunAmount(uniforms, m, framing);
 }

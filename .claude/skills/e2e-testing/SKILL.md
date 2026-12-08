@@ -9,7 +9,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash(npm run test:e2e*), Bash(npm 
 You are an expert Playwright test engineer for Window Seat. You write, debug, run, and fix E2E tests following strict
 best practices.
 
-Window Seat is a static site in TypeScript, built with Vite: a boarding pass, a row of controls, and a flight drawn with
+Window Seat is a static site in TypeScript, built with Vite: a departures board, a row of controls, and a flight drawn with
 three.js and heard through Web Audio. Tests drive the installed Google Chrome, with its GPU (in software on GitHub's
 machines), in two projects: `desktop` (1280x800) and `phone` (Pixel 7). Almost everything is drawn or heard, so tests
 read it from the **state report**, `window.flightReport()`, never from pixels.
@@ -29,11 +29,11 @@ Find elements by `data-testid`. The markup is in `index.html`. If one is missing
 
 Pattern: `{component}` or `{component}-{element}`.
 
-| Part              | Test ids                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| The boarding pass | `pass`, `pass-preview`, `pass-full`, `pass-board`, `pass-arrived`, `pass-again`, `pass-credits`, `pass-credits-toggle` |
-| The controls      | `controls`, `controls-play`, `controls-way`, `controls-shade`, `controls-music`, `controls-cabin`                      |
-| Over the picture  | `view` (the canvas), `song` (the song's name, when its card is out of view), `caption` (the captain)                   |
+| Part                 | Test ids                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The departures board | `pass`, `pass-to-{route}`, `pass-preview`, `pass-full`, `pass-board`, `pass-arrived`, `pass-again`                                                                                                                               |
+| The controls         | `controls`, `controls-play`, `controls-way`, `controls-shade`, `controls-music`, `controls-plane`, `controls-people`, `controls-captain`; for each of the last five, `-icon` (opens its slider) and `-level` (the line under it) |
+| Over the picture     | `view` (the canvas), `song-card` (the link over the song's card), `song` (its name, when that is out of view), `caption` (the captain)                                                                                           |
 
 ```html
 <button id="board" data-testid="pass-board">Board</button>
@@ -45,10 +45,10 @@ Pattern: `{component}` or `{component}-{element}`.
 
 Page objects hold **locators, and methods of 4+ lines**. Tests call Playwright on the locators directly.
 
-| Page object  | Part                                   | Methods                                                     |
-| ------------ | -------------------------------------- | ----------------------------------------------------------- |
-| `GatePage`   | the boarding pass, and the page itself | `waitForLoad()`                                             |
-| `FlightPage` | the picture, the controls, the report  | `waitForLoad()`, `report()`, `dragWindow()`, `songPlaces()` |
+| Page object  | Part                                      | Methods                                                                 |
+| ------------ | ----------------------------------------- | ----------------------------------------------------------------------- |
+| `GatePage`   | the departures board, and the page itself | `waitForLoad()`                                                         |
+| `FlightPage` | the picture, the controls, the report     | `waitForLoad()`, `report()`, `dragWindow()`, `dragUp()`, `songPlaces()` |
 
 ```typescript
 export class GatePage {
@@ -104,9 +104,11 @@ test('dragging on the window lowers the shade', async ({ sitePage, hasTouch }) =
     await flightPage.dragWindow({ touch: hasTouch });
   });
 
-  await test.step('The shade is half down, and so is its slider', async () => {
+  await test.step('The shade is half down, and so are its slider and the line under its icon', async () => {
     await expect.poll(async () => (await flightPage.report()).shade).toBeCloseTo(0.5, 1);
     expect(Number(await flightPage.shade.inputValue())).toBeCloseTo(0.5, 1);
+    const line = await flightPage.shadeLevel.boundingBox();
+    expect(must(line).width).toBeCloseTo(20, -1);
   });
 });
 ```
@@ -145,12 +147,13 @@ export const URLS = {
   /** Songs drawn at random. */
   SHUFFLED: './',
   GATE: `?${SAME_SONGS}`,
+  GATE_TO: (route: string) => `?${SAME_SONGS}&to=${route}`,
   PREVIEW_AT: (seconds: number) => `?${SAME_SONGS}&at=${seconds}`,
   FULL_FLIGHT: (songs: Array<string>) => `?flight=full&songs=${songs.join(',')}`,
 };
 ```
 
-`?flight=preview` or `full` picks the flight; `?at=` starts it that many seconds along; `?songs=` picks the songs
+`?to=tromso` picks the route, and `?flight=preview` or `full` the flight; `?at=` starts it that many seconds along; `?songs=` picks the songs
 it starts with. The test still clicks Board:
 the browser allows sound only after a click. `?at=` and `?songs=` apply to the first flight only; Fly again
 starts from the gate.
@@ -169,6 +172,7 @@ A browser condition goes in before `goto`, with `addInitScript` (`no-webgl.test.
 | Field           | Value                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------- |
 | `mode`          | `gate`, `boarding`, `fly`, `pause`, `landed`                                                    |
+| `route`         | `savannah`, `tromso`, `juneau`                                                                  |
 | `kind`          | `preview`, `full`                                                                               |
 | `t`, `duration` | seconds                                                                                         |
 | `phase`         | the part of the flight, from `src/flight.ts`                                                    |
@@ -210,7 +214,9 @@ the unit tests of `src/flight.ts`.
 tests/
 ├── e2e/
 │   ├── flight.test.ts         # Boarding (both screens), the breakthrough, landing and Fly again
+│   ├── routes.test.ts         # Every route can be chosen, boarded and flown (desktop)
 │   ├── shade.test.ts          # Drag the shade, with a mouse and with a finger
+│   ├── sliders.test.ts        # The upright sliders and the flight line, with a mouse and with a finger
 │   ├── playlist.test.ts       # Every song loads and plays (desktop)
 │   ├── no-webgl.test.ts       # The 2D picture (desktop)
 │   ├── no-recordings.test.ts  # The generated score (desktop)

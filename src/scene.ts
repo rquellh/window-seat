@@ -29,7 +29,12 @@ function createScene3d(canvas: HTMLCanvasElement): Scene {
     },
     draw(s, info) {
       outside.prerender(s, info);
-      cabin.update(s, { ...info, light: outside.light(), outside: outside.texture() });
+      cabin.update(s, {
+        ...info,
+        light: outside.light(),
+        mood: outside.mood(),
+        outside: outside.texture(),
+      });
       renderer.setRenderTarget(null);
       renderer.clear();
       renderer.render(outside.scene, view.camera);

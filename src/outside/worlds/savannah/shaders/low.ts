@@ -1,4 +1,4 @@
-import { COLOR_MATH } from './common.ts';
+import { COLOR_MATH } from '../../../shaders/common.ts';
 import { LAND } from './land.ts';
 import { SKY } from './sky.ts';
 

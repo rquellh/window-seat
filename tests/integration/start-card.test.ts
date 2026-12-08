@@ -1,17 +1,16 @@
 // The start card, before boarding.
 import { describe, expect, it } from 'vitest';
-import { TRACKS } from '../../src/music.ts';
-import type { License } from '../../src/types.ts';
-import { mountPage, screen, within } from '../support/mount.ts';
+import { mountPage, pressBoard, screen, within } from '../support/mount.ts';
 
-const theCard = () =>
-  within(screen.getByRole('region', { name: 'Flight from Atlanta to Savannah' }));
+const theCard = () => within(screen.getByRole('region', { name: 'Departures' }));
+const route = (name: RegExp) => theCard().getByRole('radio', { name });
+const lengths = () => within(screen.getByRole('group', { name: 'How long to fly' }));
 
 describe('the start card', () => {
   it('offers two flight lengths, with the preview chosen', () => {
     mountPage();
 
-    expect(theCard().getAllByRole('radio')).toHaveLength(2);
+    expect(lengths().getAllByRole('radio')).toHaveLength(2);
     expect(theCard().getByRole('radio', { name: '3 min preview' })).toBeChecked();
     expect(theCard().getByRole('radio', { name: '45 min flight' })).not.toBeChecked();
   });
@@ -28,32 +27,60 @@ describe('the start card', () => {
     expect(theCard().queryByRole('textbox')).not.toBeInTheDocument();
     expect(theCard().queryByText(/working on/i)).not.toBeInTheDocument();
   });
+});
 
-  it('credits every song, with links to the song and its license, once opened', async () => {
-    const { user } = mountPage();
-    expect(theCard().getByText('Foggy Window')).not.toBeVisible();
+describe('choosing where to fly', () => {
+  it('lists every flight, with Savannah chosen', () => {
+    mountPage();
 
-    await user.click(theCard().getByText('Music credits'));
+    const names = within(screen.getByRole('group', { name: 'Where to fly' }))
+      .getAllByRole('radio')
+      .map((radio) => radio.getAttribute('aria-label'));
+    expect(names).toEqual([
+      'Atlanta to Savannah, 45 min, Sunset',
+      'Oslo to Tromsø, 90 min, Northern lights',
+      'Seattle to Juneau, 25 min, Mount Rainier',
+    ]);
+    expect(route(/Savannah/)).toBeChecked();
+  });
 
-    expect(theCard().getByText('Foggy Window')).toBeVisible();
-    const lines = theCard()
-      .getAllByRole('listitem')
-      .map((line) => ({
-        text: line.textContent,
-        links: within(line)
-          .getAllByRole<HTMLAnchorElement>('link')
-          .map((link) => link.href),
-      }));
-    const licensePage: Record<License, string> = {
-      CC0: 'https://creativecommons.org/publicdomain/zero/1.0/',
-      'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
-      'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
-    };
-    expect(lines).toEqual(
-      TRACKS.map((song) => ({
-        text: `${song.title} by ${song.artist}, ${song.license}`,
-        links: [song.url, licensePage[song.license]],
-      })),
-    );
+  it('shows the view from the gate of the one you choose, and how long its flight is', async () => {
+    const { user, scene, frames } = mountPage();
+
+    await user.click(route(/Tromsø/));
+    frames.advance(0.1);
+
+    expect(route(/Tromsø/)).toBeChecked();
+    expect(route(/Savannah/)).not.toBeChecked();
+    expect(theCard().getByRole('radio', { name: '90 min flight' })).not.toBeChecked();
+    expect(theCard().getByRole('radio', { name: '3 min preview' })).toBeChecked();
+    expect(scene.drawn).toMatchObject({ route: 'tromso', t: 0 });
+  });
+
+  it('keeps the long flight chosen, and flies it', async () => {
+    const { user, scene, frames } = mountPage({ address: '?flight=full' });
+
+    await user.click(route(/Tromsø/));
+    await pressBoard(user);
+    frames.advance(0.1);
+
+    expect(scene.drawn).toMatchObject({ route: 'tromso', kind: 'full' });
+    expect(screen.getByText('Oslo')).toBeVisible();
+    expect(screen.getByText('Tromsø')).toBeVisible();
+  });
+
+  it('starts with the flight the link asks for', () => {
+    const { scene } = mountPage({ address: '?to=juneau' });
+
+    expect(route(/Juneau/)).toBeChecked();
+    expect(theCard().getByRole('radio', { name: '25 min flight' })).toBeInTheDocument();
+    expect(scene.drawn.route).toBe('juneau');
+  });
+
+  it('starts with Savannah when the link asks for nowhere we fly', () => {
+    const { scene } = mountPage({ address: '?to=toString' });
+
+    expect(route(/Savannah/)).toBeChecked();
+    expect(scene.drawn.route).toBe('savannah');
   });
 });

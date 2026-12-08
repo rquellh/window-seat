@@ -1,6 +1,6 @@
 // The captain's words, as captions.
 import { describe, expect, it } from 'vitest';
-import { mountFlying, screen, slider, slideTo } from '../support/mount.ts';
+import { mountFlying, screen, setLevel, slider, slideTo } from '../support/mount.ts';
 
 const WELCOME = /^Good evening, folks/;
 
@@ -56,7 +56,7 @@ describe('captions', () => {
     frames.advance(6);
     expect(screen.getByText(WELCOME)).toBeVisible();
 
-    await slideTo(user, slider('Captain'), 0);
+    await setLevel(user, 'Captain', 0);
 
     frames.advance(1);
     expect(screen.getByText(WELCOME)).not.toBeVisible();
@@ -64,11 +64,11 @@ describe('captions', () => {
 
   it('show only while the Captain slider is up', async () => {
     const { user, frames } = await mountFlying();
-    await slideTo(user, slider('Captain'), 0);
+    await setLevel(user, 'Captain', 0);
     frames.advance(6);
     expect(screen.queryByText(WELCOME)).not.toBeInTheDocument();
 
-    await slideTo(user, slider('Captain'), 0.1);
+    await setLevel(user, 'Captain', 0.1);
     await slideTo(user, slider('Position along the flight'), 0);
     frames.advance(6);
     expect(screen.getByText(WELCOME)).toBeVisible();

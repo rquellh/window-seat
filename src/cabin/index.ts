@@ -2,7 +2,7 @@
 import { Color } from 'three';
 import type { Scene as ThreeScene, WebGLRenderer } from 'three';
 import { clamp, smoothstep } from '../math.ts';
-import type { CabinFrame, Daylight, EventName, SceneState, SongCard } from '../types.ts';
+import type { CabinFrame, EventName, SceneState, SongCard } from '../types.ts';
 import type { View } from '../view.ts';
 import { createKit } from './kit.ts';
 import type { Kit } from './kit.ts';
@@ -27,7 +27,7 @@ export interface Cabin {
 const LAMP = new Color('#ffb877');
 
 /** Lights the cabin from the sky, the sun, and the lamps inside. */
-function setLight({ uniforms }: Kit, s: SceneState, light: Daylight): void {
+function setLight({ uniforms }: Kit, s: SceneState, { light, mood }: CabinFrame): void {
   const { sky, sun, sunDir } = light;
   // A bright sky is held down, so that the cabin stays cozy.
   const brightness = sky.r * 0.3 + sky.g * 0.59 + sky.b * 0.11;
@@ -44,9 +44,12 @@ function setLight({ uniforms }: Kit, s: SceneState, light: Daylight): void {
   // Warm, with a little of the sky in it; the reading lamp comes up as the sun goes down.
   const fromSky = uniforms.uSky.value.clone().multiplyScalar(0.05 * (1 - 0.6 * s.shade));
   const ambient = uniforms.uAmb.value.setRGB(0.112, 0.085, 0.068);
-  ambient.multiplyScalar(1 - 0.22 * s.shade).add(fromSky);
+  ambient
+    .multiplyScalar(1 - 0.22 * s.shade)
+    .add(fromSky)
+    .multiplyScalar(mood.ambient);
   const lamp = 0.3 + 0.34 * smoothstep(0.3, 0.9, s.sun) + 0.1 * s.shade;
-  uniforms.uLamp.value.copy(LAMP).multiplyScalar(lamp);
+  uniforms.uLamp.value.copy(LAMP).multiplyScalar(lamp * mood.lamp);
 }
 
 export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
@@ -77,7 +80,7 @@ export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
     const { time, reduced } = frame;
     const dt = clamp(frame.dt, 0, 0.1);
     uniforms.uTime.value = reduced ? 0 : time % 1000;
-    setLight(kit, s, frame.light);
+    setLight(kit, s, frame);
     sunshaft.visible = frame.light.sunAmt > 0.02;
     shade.update(s.shade);
 
@@ -87,7 +90,7 @@ export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
 
     pocket.show(frame.song);
     tray.update(s, { time, dt, reduced });
-    rain.update(s, { time, dt, reduced, jumped });
+    rain.update(s, { time, dt, reduced, jumped, weather: frame.mood.weather });
     jumped = false;
   }
 
@@ -104,5 +107,5 @@ export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
     tray.settle();
   }
 
-  return { scene, resize, update, event, seek, card: () => pocket.card(view.camera) };
+  return { scene, resize, update, event, seek, card: () => pocket.card(view) };
 }
