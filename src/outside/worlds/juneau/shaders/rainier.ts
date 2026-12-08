@@ -109,17 +109,17 @@ vec4 paint(vec2 uv) {
   vec3 ray = vec3((uv.x * 2.0 - 1.0) * 1.15, uv.y * 0.62 - 0.07, 0.0) - eye;
   ray /= ray.z;
   float z = 4.75;
-  float stride = 0.005;
   float before = z;
   bool hit = false;
-  for (int i = 0; i < 480; i++) {
+  for (int i = 0; i < 480 && z < 7.15; i++) {
     vec3 p = eye + ray * z;
-    if (at(p.xz).r > p.y) {
+    float clear = p.y - at(p.xz).r;
+    if (clear < 0.0) {
       hit = true;
       break;
     }
     before = z;
-    z += stride;
+    z += max(0.005, clear * 0.25); // farther in open air, which is quicker
   }
   if (!hit) {
     return vec4(0.0);
