@@ -27,9 +27,10 @@ test('every flight can be chosen, boarded and flown', async ({ sitePage, isMobil
     await test.step('Board, and see it from above the clouds and on landing', async () => {
       await gatePage.board.click();
       await flightPage.waitForLoad();
+      // early in each phase, as the flight goes on while a slow machine draws it
       for (const [place, phase] of [
-        ['0.45', 'cruise'],
-        ['0.9', 'final'],
+        ['0.54', 'cruise2'],
+        ['0.83', 'final'],
       ] as const) {
         await flightPage.way.fill(place);
         const { t } = await flightPage.report();
