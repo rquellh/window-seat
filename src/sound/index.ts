@@ -8,6 +8,8 @@ import type {
   Track,
 } from '../types.ts';
 import { VOICE_FILE } from '../voice.ts';
+import { RECORDINGS } from './cabin.ts';
+import type { RecordingName } from './cabin.ts';
 import { createEngine } from './engine.ts';
 import type { Engine } from './engine.ts';
 import { Library, fetchAudio } from './library.ts';
@@ -33,7 +35,7 @@ interface Player {
 class LiveSound implements Sound {
   private readonly playlist: Playlist;
   private readonly library: Library;
-  private levels: Levels = { music: 0.8, cabin: 0.8 };
+  private levels: Levels = { music: 0.8, plane: 0.8, people: 0.8 };
   private player: Player | null = null;
   private starting: Promise<void> | null = null;
   /** The latest. */
@@ -151,6 +153,8 @@ class LiveSound implements Sound {
       engine.setLevels(this.levels);
       this.player = { ctx, engine };
       void this.loadVoice(this.player);
+      void this.loadRecording(this.player, 'plane');
+      void this.loadRecording(this.player, 'people');
       if (this.paused) {
         this.quiet(this.player);
       }
@@ -178,6 +182,14 @@ class LiveSound implements Sound {
       engine.setVoice(await ctx.decodeAudioData(await fetchAudio(VOICE_FILE)));
     } catch {
       // the captain stays silent
+    }
+  }
+
+  private async loadRecording({ ctx, engine }: Player, name: RecordingName): Promise<void> {
+    try {
+      engine.addRecording(name, await ctx.decodeAudioData(await fetchAudio(RECORDINGS[name])));
+    } catch {
+      // the cabin goes without
     }
   }
 

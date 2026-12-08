@@ -65,7 +65,8 @@ class App {
   readonly #way = find<HTMLInputElement>('way');
   readonly #shadeSlider = find<HTMLInputElement>('shade');
   readonly #musicSlider = find<HTMLInputElement>('music');
-  readonly #cabinSlider = find<HTMLInputElement>('cabin');
+  readonly #planeSlider = find<HTMLInputElement>('plane');
+  readonly #peopleSlider = find<HTMLInputElement>('people');
   readonly #caption = find('cap');
   readonly #songName = find('song');
 
@@ -162,7 +163,7 @@ class App {
     this.#shadeSlider.addEventListener('input', () => {
       this.#shade = Number(this.#shadeSlider.value);
     });
-    for (const slider of [this.#musicSlider, this.#cabinSlider]) {
+    for (const slider of [this.#musicSlider, this.#planeSlider, this.#peopleSlider]) {
       slider.addEventListener('input', () => this.#setLevels());
     }
   }
@@ -224,7 +225,8 @@ class App {
   #setLevels(): void {
     this.#sound.setLevels({
       music: Number(this.#musicSlider.value),
-      cabin: Number(this.#cabinSlider.value),
+      plane: Number(this.#planeSlider.value),
+      people: Number(this.#peopleSlider.value),
     });
   }
 

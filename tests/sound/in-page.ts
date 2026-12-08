@@ -2,6 +2,7 @@ import { createFlight } from '../../src/flight.ts';
 import { drawPlaylist } from '../../src/music.ts';
 /** Renders a flight's sound faster than real time, and measures it. Runs in the browser. */
 import { must } from '../../src/must.ts';
+import { RECORDINGS } from '../../src/sound/cabin.ts';
 import { createEngine } from '../../src/sound/engine.ts';
 import type { FlightKind, Levels } from '../../src/types.ts';
 import { VOICE_FILE } from '../../src/voice.ts';
@@ -91,6 +92,8 @@ async function renderInPage(options: RenderOptions): Promise<Rendered> {
     tracks: { get: (i) => recordings && (songs[i] ?? null) },
   });
   engine.setLevels(levels);
+  engine.addRecording('plane', await load(ctx, RECORDINGS.plane));
+  engine.addRecording('people', await load(ctx, RECORDINGS.people));
   if (captain) {
     engine.setVoice(await load(ctx, VOICE_FILE));
   }

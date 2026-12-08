@@ -1,29 +1,31 @@
-import { mix, smoothstep } from '../math.ts';
-import type { Phase, SceneState } from '../types.ts';
+import { mix } from '../math.ts';
+import type { Phase, FlightState } from '../types.ts';
 import type { Turn } from './dials.ts';
+import { makeLoop } from './samples.ts';
 import { reached } from './state.ts';
 import type { Studio } from './studio.ts';
 
-interface PhaseLevels {
-  /** The air and engines. */
-  bed: number;
-  /** Passengers talking. */
-  murmur: number;
-  vents: number;
-}
+/** Recorded on real flights. Both are CC0: freesound.org/s/447825 and freesound.org/s/453710. */
+export const RECORDINGS = {
+  plane: 'cabin/plane.m4a',
+  people: 'cabin/people.m4a',
+};
 
-const LEVELS: Record<Phase, PhaseLevels> = {
-  boarding: { bed: 0.3, murmur: 0.8, vents: 0.07 },
-  taxi: { bed: 0.42, murmur: 0.6, vents: 0.07 },
-  roll: { bed: 0.2, murmur: 0.12, vents: 0.05 },
-  cloud: { bed: 0.12, murmur: 0, vents: 0.03 },
-  climb: { bed: 0.4, murmur: 0.06, vents: 0.06 },
-  cruise: { bed: 0.4, murmur: 0.14, vents: 0.06 },
-  turbulence: { bed: 0.4, murmur: 0.22, vents: 0.06 },
-  cruise2: { bed: 0.4, murmur: 0.14, vents: 0.06 },
-  descent: { bed: 0.4, murmur: 0.2, vents: 0.06 },
-  final: { bed: 0.42, murmur: 0.12, vents: 0.06 },
-  rollout: { bed: 0.42, murmur: 0.5, vents: 0.06 },
+export type RecordingName = keyof typeof RECORDINGS;
+
+/** How loud each recording is. */
+const LEVELS: Record<Phase, Record<RecordingName, number>> = {
+  boarding: { plane: 0.3, people: 2.6 },
+  taxi: { plane: 0.4, people: 2 },
+  roll: { plane: 0.8, people: 0.5 },
+  cloud: { plane: 0.35, people: 0 },
+  climb: { plane: 0.45, people: 0.8 },
+  cruise: { plane: 0.5, people: 1.5 },
+  turbulence: { plane: 0.45, people: 1.3 },
+  cruise2: { plane: 0.5, people: 1.5 },
+  descent: { plane: 0.5, people: 1.5 },
+  final: { plane: 0.5, people: 0.9 },
+  rollout: { plane: 0.4, people: 2 },
 };
 
 /** One note of the engines. */
@@ -33,26 +35,18 @@ interface EngineTone {
   ratio: number;
 }
 
-/** What comes through the wall: rain, air, and the passengers. */
+/** What comes through the wall that changes with the flight: rain, thrust and wind. */
 function createNoise(studio: Studio, wall: AudioNode) {
   const rain = studio.gain(0, wall);
   const rainTone = studio.filter('lowpass', 3600, 0.4, rain);
   studio.wobble(0.061, 500, rainTone.frequency);
   studio.loop(studio.samples.rain, studio.filter('highpass', 220, 0.5, rainTone));
 
-  const murmur = studio.gain(0, wall);
-  studio.loop(studio.samples.murmur, studio.filter('lowpass', 900, 0.5, murmur));
-
   const pink = studio.gain(1);
   studio.loop(studio.samples.pink, pink);
-  const vents = studio.gain(0, wall);
-  pink.connect(studio.filter('bandpass', 1300, 0.35, vents));
   const roar = studio.gain(0, wall);
   const roarTone = studio.filter('lowpass', 250, 0.5, roar);
   pink.connect(roarTone);
-  const body = studio.gain(0, wall);
-  const bodyTone = studio.filter('bandpass', 150, 0.8, body);
-  pink.connect(bodyTone);
   const wind = studio.gain(0, wall);
   const windTone = studio.filter('lowpass', 5200, 0.4, wind);
   pink.connect(studio.filter('highpass', 1300, 0.5, windTone));
@@ -63,19 +57,20 @@ function createNoise(studio: Studio, wall: AudioNode) {
   studio.wobble(1.3, 0.25, rumbleWobble.gain);
   pink.connect(studio.filter('lowpass', 85, 0.8, rumbleWobble));
 
-  // the broad rush that a jet is full of, loudest where small speakers can play it
-  const bed = studio.gain(0, wall);
-  const bedSwell = studio.gain(1, bed);
-  studio.wobble(0.07, 0.07, bedSwell.gain);
-  studio.wobble(0.19, 0.04, bedSwell.gain);
-  const bedTone = studio.filter('lowpass', 1500, 0.4, bedSwell);
-  pink.connect(studio.filter('highpass', 75, 0.6, studio.filter('peaking', 380, 0.6, bedTone, 5)));
+  return { levels: { rain, roar, wind, rumble }, roarTone, windTone };
+}
 
+/** A way in for each recording. */
+function createRecorded(studio: Studio, wall: AudioNode, people: AudioNode) {
+  const planeLevel = studio.gain(0, wall);
+  const peopleLevel = studio.gain(0, people);
   return {
-    levels: { rain, murmur, vents, roar, body, wind, rumble, bed },
-    roarTone,
-    bodyTone,
-    windTone,
+    levels: { plane: planeLevel, people: peopleLevel },
+    inputs: {
+      plane: studio.filter('lowpass', 900, 0.5, planeLevel),
+      // without the recording's own engines
+      people: studio.filter('highpass', 300, 0.6, peopleLevel),
+    },
   };
 }
 
@@ -111,26 +106,51 @@ export class Cabin {
   readonly gate: GainNode;
   /** Quiets the airplane while the captain talks. */
   readonly hush: GainNode;
-  /** The way in for sounds from outside, which the shade muffles. */
-  readonly wall: BiquadFilterNode;
+  /** The way in for the airplane's own sounds. */
+  readonly wall: GainNode;
   /** The way in for sounds inside: chimes, ice, the captain. */
   readonly inside: GainNode;
   readonly reverb: BiquadFilterNode;
-  private readonly wall2: BiquadFilterNode;
+  private readonly studio: Studio;
+  private readonly people: GainNode;
+  private readonly recorded: ReturnType<typeof createRecorded>;
+  private planeSource: AudioBufferSourceNode | null = null;
   private readonly noise: ReturnType<typeof createNoise>;
   private readonly engines: ReturnType<typeof createEngines>;
 
   constructor(studio: Studio, to: AudioNode) {
+    this.studio = studio;
     this.gate = studio.gain(1, to);
     this.hush = studio.gain(1, this.gate);
-    this.wall2 = studio.filter('lowpass', 14_000, 0.5, this.hush);
-    this.wall = studio.filter('lowpass', 14_000, 0.5, this.wall2);
+    this.wall = studio.gain(1, this.hush);
+    this.people = studio.gain(1, this.hush);
+    this.recorded = createRecorded(studio, this.wall, this.people);
     this.inside = studio.gain(1, to);
     const reverb = studio.reverb(studio.samples.cabin);
     reverb.connect(studio.gain(0.8, this.inside));
     this.reverb = studio.filter('highpass', 250, 0.6, reverb);
     this.noise = createNoise(studio, this.wall);
     this.engines = createEngines(studio, this.wall);
+  }
+
+  setVolumes(plane: number, people: number): void {
+    const { now } = this.studio;
+    this.wall.gain.setTargetAtTime(plane, now, 0.06);
+    this.inside.gain.setTargetAtTime(plane, now, 0.06);
+    this.people.gain.setTargetAtTime(people, now, 0.06);
+  }
+
+  /** Fades a recording in, once it has loaded. */
+  addRecording(name: RecordingName, recording: AudioBuffer): void {
+    const { studio } = this;
+    const { now } = studio;
+    const fade = studio.gain(0, this.recorded.inputs[name]);
+    fade.gain.setValueAtTime(0, now);
+    fade.gain.linearRampToValueAtTime(1, now + 1.5);
+    const source = studio.loop(makeLoop(studio.ctx, recording, 2), fade);
+    if (name === 'plane') {
+      this.planeSource = source;
+    }
   }
 
   /** Forgets planned changes to the levels from `t` on. */
@@ -148,45 +168,47 @@ export class Cabin {
   }
 
   /** Sets the sound for this moment of the flight. Above the clouds, the airplane is mostly a memory of itself. */
-  mixFor(state: SceneState, turn: Turn): void {
+  mixFor(state: FlightState, turn: Turn): void {
     const { phase, engine, speed, cloud } = state;
-    const { levels, roarTone, bodyTone, windTone } = this.noise;
+    const { levels, roarTone, windTone } = this.noise;
     const aboveClouds = reached(state, 'climb');
     const inCloud = phase === 'cloud';
-    let distance = 1;
-    if (aboveClouds) {
-      distance = phase === 'climb' ? 0.28 : 0.34;
-    }
+    // up there, the recording is enough
+    const distance = aboveClouds ? 0.12 : 1;
 
-    turn(roarTone.frequency, 150 + 1450 * engine ** 1.7 * mix(1, distance, 0.6));
-    turn(levels.roar.gain, (0.05 + (inCloud ? 0.6 : 1.5) * engine ** 2) * distance);
-    const body = 0.1 + (inCloud ? 0.3 : 0.75) * engine * engine;
-    turn(levels.body.gain, body * (aboveClouds ? 0.45 : 1));
-    turn(bodyTone.frequency, 90 + 110 * engine);
-    turn(levels.bed.gain, LEVELS[phase].bed * mix(0.8, 1.15, engine), 0.6);
-    const wind = 0.012 * speed + (inCloud ? 0.16 : 0.05) * cloud;
-    turn(levels.wind.gain, wind + (phase === 'final' ? 0.03 : 0), 0.4);
+    turn(roarTone.frequency, 150 + 750 * engine ** 1.7 * mix(1, distance, 0.6));
+    turn(levels.roar.gain, (0.05 + (inCloud ? 0.45 : 0.9) * engine ** 2) * distance);
+    const wind = 0.003 * speed + (inCloud ? 0.1 : 0.03) * cloud;
+    turn(levels.wind.gain, wind + (phase === 'final' ? 0.015 : 0), 0.4);
     turn(windTone.frequency, 3800 + 2600 * cloud, 0.5);
     turn(levels.rain.gain, 0.62 * state.rain * (reached(state, 'cloud') ? 0.6 : 1), 0.4);
-    turn(levels.murmur.gain, LEVELS[phase].murmur, 0.8);
-    turn(levels.vents.gain, LEVELS[phase].vents, 0.6);
+    this.mixRecorded(state, turn);
     this.mixRumble(state, turn);
 
-    const shade = smoothstep(0, 1, state.shade);
     const { hum, whine, tones } = this.engines;
     const pitch = 146.83 * 2 ** ((engine - 0.42) * 1.5);
     for (const { oscillator, ratio } of tones) {
       turn(oscillator.frequency, pitch * ratio, 0.4);
     }
-    turn(hum.gain, (aboveClouds ? 0.02 : 0.016 + 0.03 * engine) * (1 + 0.6 * shade), 0.5);
+    turn(hum.gain, aboveClouds ? 0.02 : 0.016 + 0.03 * engine, 0.5);
     const whineLevel = aboveClouds ? 0.0012 + 0.002 * engine ** 2.2 : 0.0006 + 0.02 * engine ** 2.2;
     turn(whine.gain, whineLevel, 0.4);
-    turn(this.wall.frequency, mix(14_000, 240, shade ** 0.4), 0.18);
-    turn(this.wall2.frequency, mix(14_000, 420, shade ** 0.4), 0.18);
+  }
+
+  /** The recorded engines are muffled on the ground, and rise and fall in pitch with the real ones. */
+  private mixRecorded(state: FlightState, turn: Turn): void {
+    const { levels, inputs } = this.recorded;
+    const { plane, people } = LEVELS[state.phase];
+    turn(levels.plane.gain, plane, 0.8);
+    turn(levels.people.gain, people, 0.8);
+    turn(inputs.plane.frequency, mix(900, 8000, state.speed ** 2), 0.6);
+    if (this.planeSource) {
+      turn(this.planeSource.playbackRate, 2 ** ((state.engine - 0.42) * 0.35), 0.4);
+    }
   }
 
   /** The wheels on the runway, and turbulence. */
-  private mixRumble(state: SceneState, turn: Turn): void {
+  private mixRumble(state: FlightState, turn: Turn): void {
     const { phase, speed, turb } = state;
     const onGround = state.alt <= 0 && phase !== 'final';
     const wheels = onGround && speed > 0.005 ? 0.12 + 2.2 * speed : 0;
@@ -197,6 +219,11 @@ export class Cabin {
   }
 
   private levels(): Array<GainNode> {
-    return [...Object.values(this.noise.levels), this.engines.hum, this.engines.whine];
+    return [
+      ...Object.values(this.noise.levels),
+      ...Object.values(this.recorded.levels),
+      this.engines.hum,
+      this.engines.whine,
+    ];
   }
 }

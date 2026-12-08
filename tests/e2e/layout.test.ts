@@ -38,7 +38,8 @@ test.describe('Layout on the phone', () => {
         flightPage.way,
         flightPage.shade,
         flightPage.music,
-        flightPage.cabin,
+        flightPage.plane,
+        flightPage.people,
       ]) {
         await expect(control).toBeInViewport({ ratio: 1 });
       }

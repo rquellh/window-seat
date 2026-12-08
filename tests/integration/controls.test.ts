@@ -169,14 +169,17 @@ describe('the shade', () => {
 });
 
 describe('the sound levels', () => {
-  it('follow the Music and Cabin sliders', async () => {
+  it('follow the Music, Plane and People sliders', async () => {
     const { user, sound } = await mountFlying();
 
     await slideTo(user, slider('Music'), 0.3);
-    expect(sound.levels).toEqual({ music: 0.3, cabin: 0.8 });
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0.8, people: 0.8 });
 
-    await slideTo(user, slider('Cabin'), 0);
-    expect(sound.levels).toEqual({ music: 0.3, cabin: 0 });
+    await slideTo(user, slider('Plane'), 0);
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.8 });
+
+    await slideTo(user, slider('People'), 0.5);
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.5 });
   });
 });
 

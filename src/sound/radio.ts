@@ -1,7 +1,7 @@
 import { mix } from '../math.ts';
 import { songAt } from '../music.ts';
 import { must } from '../must.ts';
-import type { Phase, Playlist, SceneState, ScoreSource, Track } from '../types.ts';
+import type { Phase, Playlist, FlightState, ScoreSource, Track } from '../types.ts';
 import type { Turn } from './dials.ts';
 import { mellowness } from './mixer.ts';
 import { reached } from './state.ts';
@@ -39,7 +39,7 @@ export class Radio {
   }
 
   /** Whether this moment's music is a recording, if only one still loading. */
-  covers(state: SceneState): boolean {
+  covers(state: FlightState): boolean {
     return this.tracks.get(songAt(this.playlist, state.t, state.sky).i) !== false;
   }
 
@@ -47,7 +47,7 @@ export class Radio {
     return this.current && must(this.playlist[this.current.i]);
   }
 
-  source(state: SceneState): ScoreSource {
+  source(state: FlightState): ScoreSource {
     if (this.current) {
       return 'recorded';
     }
@@ -55,7 +55,7 @@ export class Radio {
   }
 
   /** Starts the song for this moment, once it has loaded. */
-  pump(state: SceneState, mayStart: boolean): void {
+  pump(state: FlightState, mayStart: boolean): void {
     const { i, off } = songAt(this.playlist, state.t, state.sky);
     const buffer = this.tracks.get(i);
     if (i === 0 || off > must(this.playlist[i]).dur - LOAD_AHEAD) {
@@ -105,7 +105,7 @@ export class Radio {
     source.stop(t + fade * 6);
   }
 
-  mixFor(state: SceneState, turn: Turn): void {
+  mixFor(state: FlightState, turn: Turn): void {
     const { phase, k } = state;
     const aboveClouds = reached(state, 'climb');
     const quick = phase === 'climb';

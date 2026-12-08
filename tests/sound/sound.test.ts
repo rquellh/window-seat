@@ -20,23 +20,25 @@ const CRUISE: Array<Stretch> = [
 let mix: Meter;
 let music: Meter;
 let cabin: Meter;
+let people: Meter;
 let fallback: Meter;
 
 test.beforeAll(async ({ browser, baseURL }) => {
   const page = await browser.newPage();
   await openBlank(page, baseURL!);
   // the captain is only in the mix: music and cabin are compared without him
-  [mix, music, cabin, fallback] = await Promise.all([
-    render(page, { seconds: 196, levels: { music: 0.8, cabin: 0.8 }, captain: true }),
-    render(page, { seconds: 120, levels: { music: 0.8, cabin: 0 } }),
-    render(page, { seconds: 120, levels: { music: 0, cabin: 0.8 } }),
-    render(page, { seconds: 84, levels: { music: 0.8, cabin: 0 }, recordings: false }),
+  [mix, music, cabin, people, fallback] = await Promise.all([
+    render(page, { seconds: 196, levels: { music: 0.8, plane: 0.8, people: 0.8 }, captain: true }),
+    render(page, { seconds: 120, levels: { music: 0.8, plane: 0, people: 0 } }),
+    render(page, { seconds: 120, levels: { music: 0, plane: 0.8, people: 0.8 } }),
+    render(page, { seconds: 120, levels: { music: 0, plane: 0, people: 0.8 } }),
+    render(page, { seconds: 84, levels: { music: 0.8, plane: 0, people: 0 }, recordings: false }),
   ]);
   await page.close();
 });
 
 test('the sound never breaks or clips', () => {
-  for (const [name, sound] of Object.entries({ mix, music, cabin, fallback })) {
+  for (const [name, sound] of Object.entries({ mix, music, cabin, people, fallback })) {
     expect(sound.errors, `errors in the ${name}`).toEqual([]);
     expect(sound.broken, `samples of the ${name} that are not numbers`).toBe(0);
     expect(sound.peak, `peak of the ${name}, in dBFS`).toBeLessThan(-0.5); // -1.5 today; clipping starts at 0
@@ -68,6 +70,12 @@ for (const [name, from, to] of CRUISE) {
   });
 }
 
+test('the passengers are heard at the gate and in the cruise, but not inside the cloud', () => {
+  expect(people.lufs(0, 18), 'at the gate, in LUFS').toBeGreaterThan(-32);
+  expect(people.lufs(66, 84), 'in the cruise, in LUFS').toBeGreaterThan(-36);
+  expect(people.lufs(48, 55), 'inside the cloud, in LUFS').toBeLessThan(-60);
+});
+
 test('the breakthrough goes near silent, then the music hits', () => {
   const lull = mix.lufs(BREAKTHROUGH + 0.5, BREAKTHROUGH + 0.8);
   const hit = mix.lufs(BREAKTHROUGH + 0.9, BREAKTHROUGH + 1.1);
@@ -91,7 +99,7 @@ for (const kind of FLIGHTS) {
         songs: [gate, slug(track)],
         from: top - 4,
         seconds: 8,
-        levels: { music: 0.8, cabin: 0.8 },
+        levels: { music: 0.8, plane: 0.8, people: 0.8 },
       });
       const cloud = sound.lufs(top - 2, top);
       const lull = sound.lufs(top + 0.5, top + 0.8);

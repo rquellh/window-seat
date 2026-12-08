@@ -1,6 +1,6 @@
 /** The mixing desk: everything between the instruments and your ears. */
 import { clamp, mix, smoothstep } from '../math.ts';
-import type { SceneState } from '../types.ts';
+import type { FlightState } from '../types.ts';
 import type { Turn } from './dials.ts';
 import { BPM, STEP_LENGTH } from './score.ts';
 import { reached } from './state.ts';
@@ -67,8 +67,7 @@ function createWidener(studio: Studio, to: AudioNode): GainNode {
 function createOutputs(studio: Studio, to: AudioNode) {
   const gate = studio.gain(1, to);
   const duck = studio.gain(1, gate);
-  const shade = studio.filter('lowpass', 15_000, 0.5, duck);
-  const full = createWidener(studio, shade);
+  const full = createWidener(studio, duck);
 
   const speaker = studio.gain(0, duck);
   const bite = studio.shaper((x) => Math.tanh(2.2 * x) / 1.6, speaker, '2x');
@@ -84,13 +83,11 @@ function createOutputs(studio: Studio, to: AudioNode) {
     gate,
     /** Quiets the music while the captain talks. */
     duck,
-    /** Muffles the music behind the window shade. */
-    shade,
     full,
     speaker,
     input,
     /** For music that is heard but not played in the cabin. */
-    score: studio.gain(1, shade),
+    score: studio.gain(1, duck),
   };
 }
 
@@ -208,12 +205,12 @@ export function createMixer(studio: Studio, to: AudioNode) {
 }
 
 /** How far the music is past its golden-hour brightness. */
-export function mellowness(state: SceneState): number {
+export function mellowness(state: FlightState): number {
   return reached(state, 'climb') ? clamp((state.sun - 0.1) / 0.9) : 0.2;
 }
 
 /** Sets the mix for this moment of the flight. */
-export function mixFor(mixer: Mixer, state: SceneState, recorded: boolean, turn: Turn): void {
+export function mixFor(mixer: Mixer, state: FlightState, recorded: boolean, turn: Turn): void {
   const { phase } = state;
   const aboveClouds = reached(state, 'climb');
   // .3 is a small speaker, 1 is everything
@@ -224,7 +221,6 @@ export function mixFor(mixer: Mixer, state: SceneState, recorded: boolean, turn:
   turn(mixer.openHall.gain, open, 0.15);
   const dust = (recorded ? 0.3 : 1) * mix(0.03, 0.2, open);
   turn(mixer.dust.gain, dust * (phase === 'cloud' ? 0.3 : 1), 0.3);
-  turn(mixer.shade.frequency, mix(15_000, 2100, smoothstep(0, 1, state.shade) ** 0.6), 0.18);
 
   const mellow = mellowness(state);
   turn(mixer.rhodesTone.frequency, mix(4600, 3000, mellow), 1.5);

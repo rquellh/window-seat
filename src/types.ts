@@ -180,7 +180,10 @@ export interface CabinFrame extends FrameInfo {
 /** Volumes, 0 to 1; .8 is normal. */
 export interface Levels {
   music: number;
-  cabin: number;
+  /** The airplane, and the captain. */
+  plane: number;
+  /** The passengers. */
+  people: number;
 }
 
 /** Where the music comes from: the recordings, or a score made up on the spot if they will not load. */

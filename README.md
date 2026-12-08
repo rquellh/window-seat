@@ -33,5 +33,6 @@ Add `?at=80` to the address to start a flight 80 seconds in, `?flight=full` for 
 ## License
 
 The code is under the [Apache License 2.0](LICENSE). The songs in `public/music` are not: each keeps its artist's license,
-listed in `src/music.ts` and on the start card. The captain's voice was made with [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) and
+listed in `src/music.ts` and on the start card. The cabin recordings in `public/cabin` are CC0: [the airplane](https://freesound.org/s/447825/), by
+courter, and [the passengers](https://freesound.org/s/453710/), by kyles. The captain's voice was made with [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) and
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), open-source speech models.

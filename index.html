@@ -296,7 +296,7 @@
       .idle #bar:not(:has(:focus-visible)) {
         opacity: 0;
       }
-      @media (max-width: 860px) {
+      @media (max-width: 1040px) {
         #bar {
           flex-wrap: wrap;
         }
@@ -304,7 +304,7 @@
           flex: 1 0 calc(100% - 150px);
         }
         #bar label:not(.way) {
-          flex: 1 0 26%;
+          flex: 1 0 20%;
           gap: 8px;
         }
         #bar label:not(.way) input {
@@ -316,6 +316,12 @@
         }
       }
       @media (max-width: 640px) {
+        #bar label:not(.way) {
+          flex-basis: 40%;
+        }
+        #cap {
+          bottom: 172px;
+        }
         #pass {
           left: 50%;
           translate: -50% 0;
@@ -418,9 +424,19 @@
           value=".8"
       /></label>
       <label
-        >Cabin<input
-          id="cabin"
-          data-testid="controls-cabin"
+        >Plane<input
+          id="plane"
+          data-testid="controls-plane"
+          type="range"
+          min="0"
+          max="1"
+          step=".01"
+          value=".8"
+      /></label>
+      <label
+        >People<input
+          id="people"
+          data-testid="controls-people"
           type="range"
           min="0"
           max="1"

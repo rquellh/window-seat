@@ -146,10 +146,11 @@ export class Studio {
   }
 
   /** Plays a buffer round and round, from now on. */
-  loop(buffer: AudioBuffer, to: AudioNode): void {
+  loop(buffer: AudioBuffer, to: AudioNode): AudioBufferSourceNode {
     const source = new AudioBufferSourceNode(this.ctx, { buffer, loop: true });
     source.connect(to);
     source.start(0, this.random.next() * buffer.duration * 0.5);
+    return source;
   }
 
   hasRoom(importance: keyof typeof MOST_VOICES): boolean {

@@ -1,7 +1,4 @@
-import type { FlightState, Phase, SceneState } from '../types.ts';
-
-/** A flight state, which may say where the window shade is. */
-export type SoundState = FlightState & Partial<Pick<SceneState, 'shade'>>;
+import type { FlightState, Phase } from '../types.ts';
 
 const ORDER: Record<Phase, number> = {
   boarding: 0,

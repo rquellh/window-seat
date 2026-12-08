@@ -1,5 +1,5 @@
 import { clamp } from '../math.ts';
-import type { SceneState } from '../types.ts';
+import type { FlightState } from '../types.ts';
 import type { Cabin } from './cabin.ts';
 import { reached } from './state.ts';
 import { hz, strike } from './studio.ts';
@@ -28,7 +28,7 @@ export class Foley {
   }
 
   /** Plans the bumps and rattles up to `limit`. */
-  pump(state: SceneState, limit: number): void {
+  pump(state: FlightState, limit: number): void {
     const { now } = this.studio;
     const until = Math.min(limit, now + 0.3);
     if (this.nextBump < now) {
@@ -137,7 +137,7 @@ export class Foley {
   }
 
   /** Bumps from the runway or rough air. Returns the seconds until the next. */
-  private roll(state: SceneState, t: number): number {
+  private roll(state: FlightState, t: number): number {
     const { random } = this.studio;
     const { phase, speed, turb } = state;
     const rollout = phase === 'rollout';
@@ -158,7 +158,7 @@ export class Foley {
   }
 
   /** Ice in glasses, in turbulence. Returns the seconds until the next. */
-  private rattle(state: SceneState, t: number): number {
+  private rattle(state: FlightState, t: number): number {
     const { random } = this.studio;
     const shake = reached(state, 'cruise') ? state.turb : 0;
     if (shake <= 0.14) {
