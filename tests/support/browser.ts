@@ -6,6 +6,7 @@ import type {
   FlightState,
   FrameInfo,
   Levels,
+  Playlist,
   Rect,
   Scene,
   SceneState,
@@ -72,6 +73,8 @@ export class FakeScene implements Scene {
 export class FakeSound implements Sound {
   /** Set to make start() fail. */
   broken = false;
+  /** The songs the page drew for this flight. */
+  playlist: Playlist = [];
   /** The song playing, from TRACKS, or null. */
   song: Track | null = null;
   status: 'silent' | 'playing' | 'paused' | 'finished' = 'silent';
@@ -79,7 +82,8 @@ export class FakeSound implements Sound {
   soughtTo: number | null = null;
   events: Array<EventName> = [];
 
-  renew(): void {
+  renew(playlist: Playlist): void {
+    this.playlist = playlist;
     this.status = 'silent';
     this.song = null;
     this.levels = null;
@@ -110,6 +114,10 @@ export class FakeSound implements Sound {
   }
 
   finish(): void {
+    this.status = 'finished';
+  }
+
+  close(): void {
     this.status = 'finished';
   }
 

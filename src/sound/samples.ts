@@ -21,7 +21,7 @@ function makeBuffer(
 }
 
 /** Crossfades the end into the start, so that a loop does not tick. */
-function makeLoop(ctx: BaseAudioContext, buffer: AudioBuffer, seconds: number): AudioBuffer {
+export function makeLoop(ctx: BaseAudioContext, buffer: AudioBuffer, seconds: number): AudioBuffer {
   const overlap = Math.floor(seconds * ctx.sampleRate);
   const length = buffer.length - overlap;
   const loop = ctx.createBuffer(buffer.numberOfChannels, length, ctx.sampleRate);
@@ -91,41 +91,6 @@ function rainfall(random: Random, seconds: number): Fill {
   };
 }
 
-/** One buzzing throat with syllables, far too muffled to be words. */
-function addThroat(random: Random, basePitch: number, data: Float32Array, rate: number): void {
-  const pitch = basePitch * random.between(0.93, 1.07);
-  let wave = random.next();
-  let level = 0;
-  let target = 0;
-  let nextSyllable = 0;
-  let bend = 1;
-  let resonance = 0;
-  let y1 = 0;
-  let y2 = 0;
-  for (let i = 0; i < data.length; i++) {
-    if (i >= nextSyllable) {
-      nextSyllable =
-        i + rate * (random.chance(0.12) ? random.between(0.5, 1.6) : random.between(0.1, 0.24));
-      target = random.chance(0.2) ? 0 : random.between(0.4, 1);
-      if (nextSyllable - i > rate * 0.45) {
-        target = 0;
-      }
-      const vowel = random.between(330, 720);
-      resonance = 1.94 * Math.cos((TAU * vowel) / rate);
-      bend = random.between(0.9, 1.15);
-    }
-    level += (target - level) * 0.0007;
-    wave += (pitch * bend) / rate;
-    if (wave > 1) {
-      wave--;
-    }
-    const y = (wave - 0.5) * level * 0.05 + resonance * y1 - 0.941 * y2;
-    y2 = y1;
-    y1 = y;
-    data[i] = must(data[i]) + y * 0.012;
-  }
-}
-
 /** Dust on a record: five ticks a second, a few of them loud. */
 function recordDust(random: Random, seconds: number): Fill {
   return (data) => {
@@ -153,11 +118,6 @@ export function createSamples(ctx: BaseAudioContext, random: Random) {
       data[i] = random.noise();
     }
   };
-  const murmur: Fill = (data, rate) => {
-    for (const pitch of [105, 150, 205]) {
-      addThroat(random, pitch, data, rate);
-    }
-  };
   return {
     /** Echoes of a dark room, a long bright hall, and the cabin. */
     room: makeBuffer(ctx, 2, 2.4, room),
@@ -166,7 +126,6 @@ export function createSamples(ctx: BaseAudioContext, random: Random) {
     white: makeBuffer(ctx, 1, 2, white),
     pink: makeLoop(ctx, makeBuffer(ctx, 2, 7, pinkNoise(random, 0.12)), 0.6),
     rain: makeLoop(ctx, makeBuffer(ctx, 2, 8, rainfall(random, 8)), 0.6),
-    murmur: makeLoop(ctx, makeBuffer(ctx, 2, 9, murmur), 0.5),
     crackle: makeLoop(ctx, makeBuffer(ctx, 2, 9, recordDust(random, 9)), 0.2),
   };
 }

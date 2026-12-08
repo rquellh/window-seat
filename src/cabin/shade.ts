@@ -8,7 +8,7 @@ import { addMesh, facingPlane, roundedBox } from './shapes.ts';
 const SHADE_PAINT = /* glsl */ `
   // only inside the window, and down to the rail
   if (squircle(p.xy - WIN_CENTER, WIN_HALF + .0045) > 1.) discard;
-  if (p.y < uShade + mix(0., -.04, smoothstep(.2, 0., uOpen))) discard;
+  if (p.y < uShade - .003) discard;
 
   // ribs
   float rb = vU.y * 34., rf = fract(rb);
@@ -64,7 +64,8 @@ export function createShade(kit: Kit): Shade {
   function update(closed: number): void {
     const bottom = WINDOW.y + WINDOW.h / 2 + 0.014 - closed * (WINDOW.h + 0.016);
     shade.position.set(WINDOW.x, bottom, PANE_Z - 0.016);
-    rail.position.y = 0.026 * smoothstep(0.8, 1, closed);
+    // rest on the sill, not sink behind it
+    rail.position.y = 0.004 * smoothstep(0.8, 1, closed);
     kit.uniforms.uShade.value = bottom;
     kit.uniforms.uOpen.value = 1 - closed;
   }

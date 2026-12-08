@@ -24,7 +24,7 @@ import { ALOFT_FRAGMENT } from './shaders/aloft.ts';
 import { ANTIALIAS_FRAGMENT } from './shaders/antialias.ts';
 import { FULLSCREEN_VERTEX } from './shaders/common.ts';
 import { LOW_FRAGMENT } from './shaders/low.ts';
-import { NOISE_MAP_FRAGMENT, NOISE_VOLUME_FRAGMENT } from './shaders/noise.ts';
+import { NOISE_MAP_FRAGMENT, NOISE_VOLUME_FRAGMENT, WEATHER_FRAGMENT } from './shaders/noise.ts';
 import type { Uniforms } from './uniforms.ts';
 
 /** Number `i` of a sequence that fills 0 to 1 evenly. */
@@ -82,7 +82,8 @@ export class Painter {
     this.#uniforms = uniforms;
     this.#screen.frustumCulled = false;
     this.#scene.add(this.#screen);
-    uniforms.uNoise.value = this.#bakeNoiseMap();
+    uniforms.uNoise.value = this.#bakeMap(NOISE_MAP_FRAGMENT);
+    uniforms.uWeather.value = this.#bakeMap(WEATHER_FRAGMENT);
     uniforms.uVolume.value = this.#bakeNoiseVolume();
     renderer.setRenderTarget(null);
     this.wingless.texture.colorSpace = LinearSRGBColorSpace;
@@ -172,7 +173,7 @@ export class Painter {
     target.scissorTest = false;
   }
 
-  #bakeNoiseMap(): Texture {
+  #bakeMap(fragmentShader: string): Texture {
     const target = new WebGLRenderTarget(512, 512, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -185,7 +186,7 @@ export class Painter {
     });
     const material = new ShaderMaterial({
       vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader: NOISE_MAP_FRAGMENT,
+      fragmentShader,
       depthTest: false,
     });
     this.#pass(material, target);

@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { createFlight } from '../../../src/flight.ts';
 import { songAt, TRACKS } from '../../../src/music.ts';
+import { must } from '../../../src/must.ts';
 import type { FlightReport } from '../../../src/types.ts';
 
 /** In flight: the picture, the controls, and the report of what is drawn and heard. */
@@ -15,7 +16,9 @@ export class FlightPage {
   readonly way: Locator;
   readonly shade: Locator;
   readonly music: Locator;
-  readonly cabin: Locator;
+  readonly plane: Locator;
+  readonly people: Locator;
+  readonly captain: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -27,7 +30,9 @@ export class FlightPage {
     this.way = page.getByTestId('controls-way');
     this.shade = page.getByTestId('controls-shade');
     this.music = page.getByTestId('controls-music');
-    this.cabin = page.getByTestId('controls-cabin');
+    this.plane = page.getByTestId('controls-plane');
+    this.people = page.getByTestId('controls-people');
+    this.captain = page.getByTestId('controls-captain');
   }
 
   /** In the air (or on the runway): boarded, with the controls out. */
@@ -71,17 +76,19 @@ export class FlightPage {
     }
   }
 
-  /** A moment on the full flight, as a place on its slider, inside each song of the playlist. */
-  songPlaces(): Array<{ title: string; place: string | null }> {
+  /** A moment on the full flight, as a place on its slider, inside each song it has time for. */
+  async songPlaces(): Promise<Array<{ title: string; place: string }>> {
+    const { playlist: titles } = await this.report();
+    const playlist = titles.map((title) => must(TRACKS.find((track) => track.title === title)));
     const flight = createFlight('full');
     const places = new Map<number, string>();
     for (let t = 20; t < flight.duration - 20; t += 5) {
       // far enough into the song that the slider's steps cannot land before it
-      const { i, off } = songAt(t, flight.at(t).sky);
+      const { i, off } = songAt(playlist, t, flight.at(t).sky);
       if (!places.has(i) && off > 10) {
         places.set(i, (t / flight.duration).toFixed(3));
       }
     }
-    return TRACKS.map(({ title }, i) => ({ title, place: places.get(i) ?? null }));
+    return [...places].map(([i, place]) => ({ title: must(titles[i]), place }));
   }
 }

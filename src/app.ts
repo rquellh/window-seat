@@ -1,7 +1,8 @@
 /** The page: the start card, the controls, and the loop that runs the flight, picture and sound together. */
 import { createFlight } from './flight.ts';
+import { Heard } from './heard.ts';
 import { clamp } from './math.ts';
-import { TRACKS } from './music.ts';
+import { TRACKS, drawPlaylist } from './music.ts';
 import { must } from './must.ts';
 import type {
   EventName,
@@ -9,6 +10,7 @@ import type {
   FlightReport,
   License,
   Mode,
+  Playlist,
   Scene,
   SceneState,
   Sound,
@@ -19,7 +21,7 @@ import { CLIPS } from './voice.ts';
 /** The app's edges, which tests replace. */
 export interface Edges {
   createScene: (canvas: HTMLCanvasElement) => Scene;
-  createSound: () => Sound;
+  createSound: (playlist: Playlist) => Sound;
 }
 
 const LICENSES: Record<License, string> = {
@@ -63,13 +65,19 @@ class App {
   readonly #way = find<HTMLInputElement>('way');
   readonly #shadeSlider = find<HTMLInputElement>('shade');
   readonly #musicSlider = find<HTMLInputElement>('music');
-  readonly #cabinSlider = find<HTMLInputElement>('cabin');
+  readonly #planeSlider = find<HTMLInputElement>('plane');
+  readonly #peopleSlider = find<HTMLInputElement>('people');
+  readonly #captainSlider = find<HTMLInputElement>('captain');
   readonly #caption = find('cap');
   readonly #songName = find('song');
 
   readonly #reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   readonly #edges: Edges;
   readonly #scene: Scene;
+  readonly #heard = new Heard();
+  /** ?flight=preview or full picks the flight; ?at=seconds and ?songs=slug,slug are for the first one only. */
+  readonly #link = new URLSearchParams(location.search);
+  #playlist: Playlist;
   #sound: Sound;
 
   #mode: Mode = 'gate';
@@ -95,7 +103,9 @@ class App {
   constructor(edges: Edges) {
     this.#edges = edges;
     this.#scene = edges.createScene(this.#canvas);
-    this.#sound = edges.createSound();
+    const wanted = this.#link.get('songs')?.split(',') ?? [];
+    this.#playlist = drawPlaylist({ heard: this.#heard.titles, wanted });
+    this.#sound = edges.createSound(this.#playlist);
   }
 
   start(): void {
@@ -120,6 +130,7 @@ class App {
       phase: this.#flight.at(this.#t).phase,
       shade: this.#shade,
       song: this.#song?.title ?? null,
+      playlist: this.#playlist.map(({ title }) => title),
       score: this.#sound.score(),
       picture: this.#scene.picture,
       card: this.#scene.card(),
@@ -127,11 +138,9 @@ class App {
     };
   }
 
-  /** ?flight=preview or full picks the flight, and ?at=seconds starts the first one part way along. */
   #readLink(): void {
-    const link = new URLSearchParams(location.search);
-    this.#startAt = Number(link.get('at')) || 0;
-    if (link.get('flight') === 'full') {
+    this.#startAt = Number(this.#link.get('at')) || 0;
+    if (this.#link.get('flight') === 'full') {
       this.#full.checked = true;
     }
   }
@@ -155,7 +164,8 @@ class App {
     this.#shadeSlider.addEventListener('input', () => {
       this.#shade = Number(this.#shadeSlider.value);
     });
-    for (const slider of [this.#musicSlider, this.#cabinSlider]) {
+    const sliders = [this.#musicSlider, this.#planeSlider, this.#peopleSlider, this.#captainSlider];
+    for (const slider of sliders) {
       slider.addEventListener('input', () => this.#setLevels());
     }
   }
@@ -217,13 +227,22 @@ class App {
   #setLevels(): void {
     this.#sound.setLevels({
       music: Number(this.#musicSlider.value),
-      cabin: Number(this.#cabinSlider.value),
+      plane: Number(this.#planeSlider.value),
+      people: Number(this.#peopleSlider.value),
+      captain: Number(this.#captainSlider.value),
     });
+    if (this.#captainIsOff()) {
+      this.#hush();
+    }
+  }
+
+  #captainIsOff(): boolean {
+    return Number(this.#captainSlider.value) === 0;
   }
 
   #say(name: EventName): void {
     const clip = CLIPS[name];
-    if (!clip) {
+    if (!clip || this.#captainIsOff()) {
       return;
     }
     this.#caption.textContent = clip.text;
@@ -246,6 +265,9 @@ class App {
     this.#song = playing;
     clearTimeout(this.#songTimer);
     name.classList.remove('on');
+    if (playing) {
+      this.#heard.add(playing.title);
+    }
     if (!playing || this.#scene.card()?.shown) {
       return;
     }
@@ -328,8 +350,9 @@ class App {
   #backToGate(): void {
     this.#form.hidden = false;
     this.#after.hidden = true;
-    this.#sound.pause();
-    this.#sound = this.#edges.createSound();
+    this.#sound.close();
+    this.#playlist = drawPlaylist({ heard: this.#heard.titles });
+    this.#sound = this.#edges.createSound(this.#playlist);
     this.#song = null;
     this.#t = 0;
     this.#shade = 0;

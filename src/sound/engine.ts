@@ -1,9 +1,10 @@
 /** Mixes the whole sound of the flight. Works on any audio context: call pump() often, and it plans what comes next. */
-import { BEAT, LULL } from '../music.ts';
-import type { EventName, FlightState, Levels, SceneState, ScoreSource, Track } from '../types.ts';
+import { LULL } from '../music.ts';
+import type { EventName, FlightState, Levels, Playlist, ScoreSource, Track } from '../types.ts';
 import { Band } from './band.ts';
 import type { BandMode } from './band.ts';
 import { Cabin } from './cabin.ts';
+import type { RecordingName } from './cabin.ts';
 import { Captain } from './captain.ts';
 import { Dials } from './dials.ts';
 import { Drone } from './drone.ts';
@@ -16,13 +17,13 @@ import { Radio } from './radio.ts';
 import type { Tracks } from './radio.ts';
 import { BEAT_LENGTH } from './score.ts';
 import { reached } from './state.ts';
-import type { SoundState } from './state.ts';
 import { Studio } from './studio.ts';
 
 export interface EngineOptions {
-  state: SoundState;
+  state: FlightState;
   /** Makes the sound the same every time. */
   seed?: number;
+  playlist: Playlist;
   tracks: Tracks;
 }
 
@@ -66,7 +67,7 @@ class Engine {
   private readonly foley: Foley;
   private readonly captain: Captain;
   private readonly dials = new Dials();
-  private state: SceneState;
+  private state: FlightState;
   private done = false;
   private wasAirborne = true;
   private dropAt = NEVER;
@@ -74,33 +75,39 @@ class Engine {
   /** Since when the drop has been due. */
   private dropDue: number | null = null;
 
-  constructor(ctx: BaseAudioContext, { state, seed, tracks }: EngineOptions) {
-    this.state = { shade: 0, ...state };
+  constructor(ctx: BaseAudioContext, { state, seed, playlist, tracks }: EngineOptions) {
+    this.state = { ...state };
     const studio = new Studio(ctx, seed ?? Math.random() * 4e9);
     this.studio = studio;
     this.master = createMaster(studio);
     this.mixer = createMixer(studio, this.master.music);
     this.cabin = new Cabin(studio, this.master.cabin);
-    this.radio = new Radio(studio, tracks, this.mixer.shade);
+    this.radio = new Radio(studio, playlist, tracks, this.mixer.duck);
     this.drone = new Drone(studio, this.mixer);
     this.instruments = new Instruments(studio, this.mixer);
     const drums = new Drums(studio, this.mixer);
     this.band = new Band(studio, this.instruments, drums);
     this.band.restart(studio.now + 0.15, bandModeFor(this.state), firstSection(this.state));
     this.foley = new Foley(studio, this.cabin, studio.now + 0.15);
-    this.captain = new Captain(studio, this.mixer, this.cabin);
+    this.captain = new Captain(studio, this.mixer, this.cabin, this.master.cabin);
     this.follow(true);
   }
 
   setLevels(levels: Levels): void {
     const { now } = this.studio;
     this.master.music.gain.setTargetAtTime(volume(levels.music), now, 0.06);
-    this.master.cabin.gain.setTargetAtTime(volume(levels.cabin), now, 0.06);
+    this.cabin.setVolumes(volume(levels.plane), volume(levels.people));
+    this.captain.setVolume(volume(levels.captain));
   }
 
   /** The captain's recording. */
   setVoice(voice: AudioBuffer): void {
     this.captain.setVoice(voice);
+  }
+
+  /** The sound of a real cabin. */
+  addRecording(name: RecordingName, recording: AudioBuffer): void {
+    this.cabin.addRecording(name, recording);
   }
 
   /** For pausing and seeking; `seconds` is a time constant. */
@@ -132,12 +139,12 @@ class Engine {
     this.foley.pump(this.state, limit);
   }
 
-  update(given: SoundState): void {
+  update(given: FlightState): void {
     if (this.done) {
       return;
     }
     const { now } = this.studio;
-    const state: SceneState = { shade: 0, ...given };
+    const state: FlightState = { ...given };
     // the event comes first, so an update may be a little behind it
     if (state.phase === 'final' && now < this.touchdownAt + 2) {
       state.phase = 'rollout';
@@ -242,7 +249,7 @@ class Engine {
   }
 
   /** The flight jumped: starts everything over at time `t`. Fade out first. */
-  reset(given: SoundState, t: number): void {
+  reset(given: FlightState, t: number): void {
     const { now } = this.studio;
     const { mixer, cabin } = this;
     this.studio.cut(now, 'all');
@@ -266,7 +273,7 @@ class Engine {
     mixer.dust.gain.cancelScheduledValues(now);
     cabin.cancel(now);
 
-    this.state = { shade: 0, ...given };
+    this.state = { ...given };
     this.band.restart(t, bandModeFor(this.state), firstSection(this.state));
     this.follow(true);
     this.foley.restart(t);
@@ -317,11 +324,7 @@ class Engine {
     this.band.restart(hit, 'full', 0);
     instruments.damp(hit - 0.05);
 
-    const song = this.radio.tracks.get(1);
-    if (song) {
-      this.radio.play(1, song, hit - 0.02, BEAT - 0.02, 0.001);
-    }
-    if (song === false) {
+    if (!this.radio.hit(hit)) {
       this.sunlight(hit);
     }
     this.bloom(hit);

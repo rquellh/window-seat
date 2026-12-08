@@ -1,13 +1,12 @@
-/** The seat pocket: a magazine, the music booklet and the safety card, tucked behind a flap. */
+/** The seat pocket: a magazine, the music booklet and the safety card, tucked behind its cloth. */
 import { DoubleSide, PlaneGeometry, Vector3 } from 'three';
 import type { Camera, Group, Mesh, Texture } from 'three';
-import { smoothstep } from '../math.ts';
 import type { SongCard, Track } from '../types.ts';
 import { createGuide, paintMagazine, paintSafetyCard } from './cards.ts';
 import { float } from './glsl.ts';
 import type { Kit } from './kit.ts';
-import { TRAY_Y } from './layout.ts';
-import { addMesh, bend, slab } from './shapes.ts';
+import { bandGeometry, POUCH, pouchGeometry } from './seatback.ts';
+import { addMesh, bend } from './shapes.ts';
 
 interface Sheet {
   w: number;
@@ -49,11 +48,15 @@ const SHADOW = /* glsl */ `
   gl_FragColor = vec4(0., 0., 0., a);
 `;
 
-const FLAP_PAINT = /* glsl */ `
-  // a seam near the top
-  float qy = p.y - ${float(TRAY_Y + 0.2085)};
-  ao *= 1. - .4 * smoothstep(.0014, .0005, abs(qy));
-  alb *= 1. + .22 * step(0., qy);
+const POUCH_PAINT = /* glsl */ `
+  // gathered under the band at its mouth, with a row of stitches
+  vec2 pk = vec2((vU.x * 2. - 1.) * ${float(POUCH.half)}, (1. - vU.y) * ${float(POUCH.top - POUCH.bottom)});
+  ao *= 1. + .07 * sin(pk.x * 150. + 2. * sin(pk.x * 41.)) * smoothstep(.05, .0, pk.y);
+  float dash = smoothstep(.16, .26, abs(fract(pk.x * 190.) - .5));
+  float row = smoothstep(.0013, .0005, abs(pk.y - .0085));
+  alb *= 1. - .25 * row + .85 * row * dash;
+  ao *= .6 + .4 * smoothstep(.08, .05, pk.y);
+  ao *= .7 + .3 * smoothstep(${float(POUCH.half)}, ${float(POUCH.half - 0.02)}, abs(pk.x));
 `;
 
 function tuckIn(kit: Kit, seat: Group, sheet: Sheet): Mesh {
@@ -79,25 +82,21 @@ function tuckIn(kit: Kit, seat: Group, sheet: Sheet): Mesh {
   return mesh;
 }
 
-function addFlap(kit: Kit, seat: Group): void {
-  const plate = slab({ w: 0.285, h: 0.086, d: 0.022, radius: 0.026, bevel: 0.009 });
-  const flap = bend(plate, (point) => {
-    if (point.z <= 0) {
-      return;
-    }
-    point.z += 0.01 * Math.cos((point.x / 0.285) * Math.PI) * smoothstep(-0.04, 0.04, point.y);
-  });
-  const material = kit.surface({
-    color: '#43566b',
+/** The pocket itself. */
+export function addPouch(kit: Kit, seat: Group): void {
+  const look = {
     detail: kit.fabric,
     detailScale: 26,
     detailAmount: 0.3,
-    shine: 0.06,
-    roughness: 0.9,
-    rim: 0.12,
-    paint: FLAP_PAINT,
-  });
-  addMesh(seat, flap, material, [-0.014, 0.176, 0]).rotation.y = -Math.PI / 2;
+    shine: 0.05,
+    roughness: 1,
+    rim: 0.15,
+    wrap: 0.3,
+    side: DoubleSide,
+  };
+  const cloth = kit.surface({ ...look, color: '#3d4f64', paint: POUCH_PAINT });
+  addMesh(seat, pouchGeometry(), cloth);
+  addMesh(seat, bandGeometry(), kit.surface({ ...look, color: '#55697f' }));
 }
 
 /** The booklet's top left corner. */
@@ -116,9 +115,9 @@ export function createPocket(kit: Kit, seat: Group): Pocket {
 
   tuckIn(kit, seat, {
     w: 0.125,
-    h: 0.146,
+    h: 0.118,
     map: paintMagazine(),
-    position: [-0.0088, 0.196, -0.052],
+    position: [-0.005, 0.192, -0.052],
     lean: -0.055,
     flop: 0.004,
     twist: -0.006,
@@ -127,7 +126,7 @@ export function createPocket(kit: Kit, seat: Group): Pocket {
     w: 0.108,
     h: 0.119,
     map: guide.texture,
-    position: [-0.0112, 0.2165, -0.002],
+    position: [-0.0165, 0.1985, -0.002],
     lean: 0.085,
     flop: 0.007,
     twist: 0.007,
@@ -136,12 +135,12 @@ export function createPocket(kit: Kit, seat: Group): Pocket {
     w: 0.094,
     h: 0.098,
     map: paintSafetyCard(),
-    position: [-0.0138, 0.2005, 0.078],
+    position: [-0.007, 0.1835, 0.075],
     lean: -0.12,
     flop: 0.005,
     twist: -0.006,
   });
-  addFlap(kit, seat);
+  addPouch(kit, seat);
 
   function show(song: Track | null): void {
     if (song === shownSong) {

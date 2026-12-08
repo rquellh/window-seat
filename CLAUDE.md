@@ -34,8 +34,9 @@ forward (left) end drops. Positive bank = right wing down, more ground shows.
 ## Music
 
 Many artists, similar vibe. Only CC0 or CC BY tracks, credited through `music.ts`. MP3.
-Track 1's beat lands on the breakthrough. `npm run test:sound` checks loudness: cabin about 3 dB or more under the
-music once above the clouds.
+Each flight shuffles the songs. The second song's beat lands on the breakthrough, so only songs with a measured `beat` can
+be second. `npm run test:sound` checks every one of those, and loudness: cabin about 3 dB or more under the music once
+above the clouds.
 
 ## Tests
 

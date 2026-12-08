@@ -120,8 +120,8 @@ screen.getByRole('region', { name: 'Flight from Atlanta to Savannah' }); // the 
 screen.getByRole('radio', { name: '45 min flight' });
 screen.getByRole('img', { name: /airplane window/ }); // the picture
 screen.getByRole('button', { name: 'Pause' }); // or Resume
-slider('Position along the flight'); // or Shade, Music, Cabin
-screen.getByText(/^Good evening from the flight deck/); // a caption
+slider('Position along the flight'); // or Shade, Music, Plane, People, Captain
+screen.getByText(/^Good evening, folks/); // a caption
 ```
 
 Always act through `user`, never `fireEvent`:
@@ -183,7 +183,7 @@ For rules every song and announcement must keep, and for the flight timeline. Th
 
 ```ts
 import { createFlight } from '../../src/flight.ts';
-import { BEAT, LULL, songAt, TRACKS } from '../../src/music.ts';
+import { drawPlaylist, LULL, slug, songAt, TRACKS } from '../../src/music.ts';
 ```
 
 A rule goes in once, for every entry (`describe.each(TRACKS)` in `music.test.ts`), never one test per song:

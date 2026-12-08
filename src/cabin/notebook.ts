@@ -6,7 +6,7 @@ import { addMesh, roundedBox, slab, surfaceGrid } from './shapes.ts';
 import { paintPages } from './textures.ts';
 
 /** One page. */
-const PAGE = { w: 0.116, h: 0.158 };
+const PAGE = { w: 0.1055, h: 0.1435 };
 
 /** How high the pages curve up, at a distance from the fold. */
 function pageHeight(z: number): number {
@@ -23,7 +23,7 @@ function createPen(kit: Kit): Group {
   addMesh(pen, new CylinderGeometry(0.004, 0.0008, 0.016, 16), metal, [0, -0.0605, 0]);
   addMesh(pen, new CylinderGeometry(0.0036, 0.0042, 0.006, 16), metal, [0, 0.0555, 0]);
   addMesh(pen, roundedBox(0.0015, 0.034, 0.0022, 0.0007), metal, [0, 0.036, 0.0052]);
-  pen.position.set(-0.012, 0.0135, 0.062);
+  pen.position.set(-0.011, 0.0135, 0.057);
   pen.rotation.set(Math.PI / 2 - 0.02, -1.02, 0, 'YXZ');
   return pen;
 }

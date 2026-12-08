@@ -27,9 +27,12 @@ The browser and sound tests also need Google Chrome. GitHub runs all of these on
     npm run build         # type-check and build into dist/
     npm run shots         # screenshots to look at, in tests/out/shots (on a Mac)
 
-Add `?at=80` to the address to start a flight 80 seconds in, and `?flight=full` for the long one.
+Add `?at=80` to the address to start a flight 80 seconds in, `?flight=full` for the long one, and
+`?songs=foggy-window,blue-skies` to choose the songs it starts with, by file name. The second plays at the breakthrough.
 
-## Voice
+## License
 
-The captain's voice (`public/voice.wav`) is a macOS system voice used as a placeholder.
-Replace it before releasing this publicly.
+The code is under the [Apache License 2.0](LICENSE). The songs in `public/music` are not: each keeps its artist's license,
+listed in `src/music.ts` and on the start card. The cabin recordings in `public/cabin` are CC0: [the airplane](https://freesound.org/s/447825/), by
+courter, and [the passengers](https://freesound.org/s/453710/), by kyles. The captain's voice was made with [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) and
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), open-source speech models.

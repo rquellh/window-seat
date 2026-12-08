@@ -25,11 +25,20 @@ vec2 fogPoint() {
 float fogAmount(float thickness) {
   return mix(
     smoothstep(thickness * 0.72, thickness * 0.72 + 0.28, uCloud),
-    smoothstep(thickness * 0.6 - 0.3, thickness * 0.6 + 0.55, uCloud)
-      * 0.6
+    smoothstep(thickness * 0.6 - 0.3, thickness * 0.6 + 0.4, uCloud)
+      * mix(0.6, 1.0, smoothstep(0.6, 1.0, uCloud))
       * smoothstep(0.0, 0.2, uCloud),
     uSoft
   );
+}
+
+// Banks of mist at three distances, streaming past: -1 is dark, 1 bright.
+float banks(vec2 q) {
+  float lean = q.y + q.x * 0.16;
+  float far = texture2D(uNoise, vec2(q.x * 0.22 - uTime * 0.12, lean * 0.5)).b - 0.5;
+  float middle = texture2D(uNoise, vec2(q.x * 0.34 - uTime * 0.42, lean * 0.95 + far * 0.1) + 0.37).b - 0.5;
+  float near = texture2D(uNoise, vec2(q.x * 0.2 - uTime * 0.8, lean * 1.3 + middle * 0.12) + 0.71).b - 0.5;
+  return clamp(far * 1.9 + middle * 2.1 + near * 1.8, -1.0, 1.0);
 }
 
 vec3 fogColor(vec2 q, float thickness) {
@@ -39,10 +48,15 @@ vec3 fogColor(vec2 q, float thickness) {
     mix(uFogColor, vec3(0.72, 0.62, 0.74), 0.30) * vec3(0.9, 0.9, 0.98),
     smoothstep(0.1, 0.95, thickness)
   );
-  return screenBlend(
-    tint,
-    uFloodColor * uFogSun * (exp(-fromSun * fromSun * 14.0) * 0.7 + exp(-fromSun * 2.4) * 0.35)
-  );
+  // Dusk in the soft layer: darker below, and in its folds.
+  vec3 dusk = mix(vec3(0.56, 0.55, 0.74), vec3(0.94, 0.9, 0.92), smoothstep(0.15, 0.62, q.y))
+    * mix(1.06, 0.86, thickness);
+  tint *= mix(vec3(1.0), dusk, uSoft);
+  float bank = banks(q) * (1.0 - uSoft);
+  tint *= 1.0 + bank * mix(vec3(0.3, 0.28, 0.23), vec3(0.15, 0.24, 0.34), uFogSun);
+  // Nearer the top, the sun glows through, most where the cloud is thin.
+  float glow = exp(-fromSun * fromSun * 14.0) * 0.7 + exp(-fromSun * 2.4) * mix(0.28, 0.35, uSoft);
+  return screenBlend(tint, uFloodColor * uFogSun * glow * (1.0 + 0.55 * bank));
 }
 
 // The flood of gold on breaking out.

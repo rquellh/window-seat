@@ -1,5 +1,5 @@
 /** Sets what the shaders are told about the sky, the cloud, the light and where the plane is. */
-import { MathUtils, Matrix3, Matrix4, Vector3 } from 'three';
+import { MathUtils, Matrix3, Matrix4 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { clamp, mix, mod, smoothstep } from '../math.ts';
 import type { Framing, PageSize } from './framing.ts';
@@ -8,6 +8,11 @@ import type { Moment } from './moment.ts';
 import { updatePalette } from './palette.ts';
 import { WORLD_REPEAT } from './uniforms.ts';
 import type { Uniforms } from './uniforms.ts';
+
+/** The tall clouds go by as if they were this many times farther off, to stay by the sunset. */
+const TOWER_DISTANCE = 3;
+/** Meters after which they repeat. */
+const TOWER_REPEAT = 16_000;
 
 /** How high the sun is, in degrees. It sinks, but stays in your window. */
 export function sunElevation({ wet, sun }: Moment, { elevationTop }: Framing): number {
@@ -56,16 +61,13 @@ function updateDeck(uniforms: Uniforms, m: Moment): void {
   }
   const { alt, above, deckOpen, time, turb } = m;
   const descending = m.phase === 'descent';
-  const gap = descending ? mix(250, 450, above) : 70 + 380 * smoothstep(8500, 19_000, alt);
+  const gap = descending
+    ? mix(360, 450, smoothstep(0, 1, above))
+    : 70 + 380 * smoothstep(8500, 19_000, alt);
   uniforms.uCameraY.value = 345 + gap + turb * 2 * Math.sin(time * 4.4);
-  uniforms.uOpen.value = descending ? 1 : deckOpen * 0.95;
-  uniforms.uCloudAmount.value = descending ? smoothstep(0, 0.4, above) : 1;
-  uniforms.uTower.value = descending ? above : 1;
-  uniforms.uLightDir.value
-    .copy(uniforms.uSun.value)
-    .multiplyScalar(0.62)
-    .add(new Vector3(0.05, 0.5, -0.42))
-    .normalize();
+  uniforms.uOpen.value = deckOpen * 0.95;
+  uniforms.uTowerShift.value = mod(m.flown / TOWER_DISTANCE, TOWER_REPEAT);
+  uniforms.uLightDir.value.copy(uniforms.uSun.value).setY(0.34).normalize();
 }
 
 function marshAt({ phase, k }: Moment): number {
@@ -134,7 +136,7 @@ function updateFog(uniforms: Uniforms, m: Moment): void {
 
   uniforms.uFogSun.value = 1;
   if (descending) {
-    uniforms.uFogSun.value = 0.15;
+    uniforms.uFogSun.value = 0.4;
   }
   if (phase === 'cloud') {
     uniforms.uFogSun.value = smoothstep(0.35, 1, m.k);

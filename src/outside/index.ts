@@ -92,7 +92,7 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
   let page: PageSize = { width: 1280, height: 800, dpr: 1 };
   let framing: Framing | null = null;
   let painted = false;
-  let last = { flown: 0, height: 0 };
+  let last = { flown: 0, rise: 0 };
   const clearColor = new Color();
 
   function reframe(): Framing {
@@ -133,13 +133,13 @@ export function createOutside(renderer: WebGLRenderer, view: View): Outside {
 
   /** Tells the shaders how far the plane has moved since the last frame. */
   function updateMove({ flown, aloft }: Moment): void {
-    const height = uniforms.uHeight.value;
+    const rise = (aloft ? uniforms.uCameraY : uniforms.uHeight).value;
     const ahead = flown - last.flown;
     if (Math.abs(ahead) > 60) {
       painter.startAfresh(2);
     }
-    uniforms.uMove.value.set(ahead, aloft ? 0 : height - last.height, 0);
-    last = { flown, height };
+    uniforms.uMove.value.set(ahead, Math.abs(rise - last.rise) > 60 ? 0 : rise - last.rise, 0);
+    last = { flown, rise };
   }
 
   /** Draws the ground upside down, for wet tarmac and the river to mirror. */

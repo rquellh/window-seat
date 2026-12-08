@@ -1,13 +1,13 @@
 import { mix } from '../math.ts';
-import { TRACKS, songAt } from '../music.ts';
+import { songAt } from '../music.ts';
 import { must } from '../must.ts';
-import type { Phase, SceneState, ScoreSource, Track } from '../types.ts';
+import type { Phase, Playlist, FlightState, ScoreSource, Track } from '../types.ts';
 import type { Turn } from './dials.ts';
 import { mellowness } from './mixer.ts';
 import { reached } from './state.ts';
 import type { Studio } from './studio.ts';
 
-/** The decoded recordings: null while one loads, false if it failed. */
+/** The playlist's recordings, decoded: null while one loads, false if it failed. */
 export interface Tracks {
   get(i: number): AudioBuffer | null | false;
 }
@@ -17,7 +17,8 @@ const LOAD_AHEAD = 45;
 
 /** The recordings: thin on the ground, muffled in the cloud, wide open above it. */
 export class Radio {
-  readonly tracks: Tracks;
+  private readonly playlist: Playlist;
+  private readonly tracks: Tracks;
   private readonly studio: Studio;
   private readonly level: GainNode;
   private readonly low: BiquadFilterNode;
@@ -26,8 +27,9 @@ export class Radio {
   private readonly wow: GainNode;
   private current: { i: number; source: AudioBufferSourceNode; level: GainNode } | null = null;
 
-  constructor(studio: Studio, tracks: Tracks, to: AudioNode) {
+  constructor(studio: Studio, playlist: Playlist, tracks: Tracks, to: AudioNode) {
     this.studio = studio;
+    this.playlist = playlist;
     this.tracks = tracks;
     this.level = studio.gain(0.7, to);
     this.low = studio.filter('lowpass', 6500, 0.5, this.level);
@@ -37,15 +39,15 @@ export class Radio {
   }
 
   /** Whether this moment's music is a recording, if only one still loading. */
-  covers(state: SceneState): boolean {
-    return this.tracks.get(songAt(state.t, state.sky).i) !== false;
+  covers(state: FlightState): boolean {
+    return this.tracks.get(songAt(this.playlist, state.t, state.sky).i) !== false;
   }
 
   playing(): Track | null {
-    return this.current && must(TRACKS[this.current.i]);
+    return this.current && must(this.playlist[this.current.i]);
   }
 
-  source(state: SceneState): ScoreSource {
+  source(state: FlightState): ScoreSource {
     if (this.current) {
       return 'recorded';
     }
@@ -53,11 +55,11 @@ export class Radio {
   }
 
   /** Starts the song for this moment, once it has loaded. */
-  pump(state: SceneState, mayStart: boolean): void {
-    const { i, off } = songAt(state.t, state.sky);
+  pump(state: FlightState, mayStart: boolean): void {
+    const { i, off } = songAt(this.playlist, state.t, state.sky);
     const buffer = this.tracks.get(i);
-    if (i === 0 || off > must(TRACKS[i]).dur - LOAD_AHEAD) {
-      this.tracks.get((i + 1) % TRACKS.length);
+    if (i === 0 || off > must(this.playlist[i]).dur - LOAD_AHEAD) {
+      this.tracks.get((i + 1) % this.playlist.length);
     }
     if (this.current?.i === i || !buffer || !mayStart) {
       return;
@@ -65,14 +67,25 @@ export class Radio {
     this.play(i, buffer, this.studio.now + 0.04, off + 0.04, off < 1 ? 0.05 : 0.5);
   }
 
+  /** Plays the breakthrough song so that its beat lands at `t`. Returns false if it could not be loaded. */
+  hit(t: number): boolean {
+    const song = this.tracks.get(1);
+    if (song) {
+      const beat = must(must(this.playlist[1]).beat);
+      this.play(1, song, t - 0.02, beat - 0.02, 0.001);
+    }
+    return song !== false;
+  }
+
   /** Plays a song from `offset`; `fade` is a time constant, in seconds. */
-  play(i: number, buffer: AudioBuffer, t: number, offset: number, fade: number): void {
+  private play(i: number, buffer: AudioBuffer, t: number, offset: number, fade: number): void {
     this.stop(t, Math.max(fade, 0.02));
     const level = this.studio.gain(0, this.speed);
-    const source = new AudioBufferSourceNode(this.studio.ctx, { buffer });
+    // only the gate's song could end before the next one starts
+    const source = new AudioBufferSourceNode(this.studio.ctx, { buffer, loop: i === 0 });
     source.connect(level);
     level.gain.setValueAtTime(0, t);
-    level.gain.setTargetAtTime(must(TRACKS[i]).gain, t, fade);
+    level.gain.setTargetAtTime(must(this.playlist[i]).gain, t, fade);
     source.start(t, offset);
     this.current = { i, source, level };
   }
@@ -92,7 +105,7 @@ export class Radio {
     source.stop(t + fade * 6);
   }
 
-  mixFor(state: SceneState, turn: Turn): void {
+  mixFor(state: FlightState, turn: Turn): void {
     const { phase, k } = state;
     const aboveClouds = reached(state, 'climb');
     const quick = phase === 'climb';

@@ -78,11 +78,11 @@ interface SlabSize {
   bevel: number;
 }
 
-/** A plate with round corners, facing Z. */
-export function slab({ w, h, d, radius, bevel }: SlabSize): ExtrudeGeometry {
-  const x = w / 2 - bevel;
-  const y = h / 2 - bevel;
-  const r = Math.max(0.0005, radius - bevel);
+/** A rectangle with round corners, around the origin. */
+export function roundedRect(w: number, h: number, radius: number): Shape {
+  const x = w / 2;
+  const y = h / 2;
+  const r = radius;
   const turn = Math.PI / 2;
   const shape = new Shape();
   shape.moveTo(-x + r, -y);
@@ -94,6 +94,13 @@ export function slab({ w, h, d, radius, bevel }: SlabSize): ExtrudeGeometry {
   shape.absarc(-x + r, y - r, r, turn, Math.PI, false);
   shape.lineTo(-x, -y + r);
   shape.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return shape;
+}
+
+/** A plate with round corners, facing Z. */
+export function slab({ w, h, d, radius, bevel }: SlabSize): ExtrudeGeometry {
+  const corner = Math.max(0.0005, radius - bevel);
+  const shape = roundedRect(w - 2 * bevel, h - 2 * bevel, corner);
   const geometry = new ExtrudeGeometry(shape, {
     depth: d - 2 * bevel,
     bevelEnabled: true,

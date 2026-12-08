@@ -6,60 +6,21 @@ import {
   Group,
   Mesh,
   Points,
-  SphereGeometry,
 } from 'three';
 import type { ShaderMaterial } from 'three';
 import { mix, smoothstep } from '../math.ts';
-/** The wing. In its own space x is forward, y up and z out; the tip's trailing edge is at x = 0. */
-import { must } from '../must.ts';
 import type { Phase } from '../types.ts';
+import { PART, chordOf, sectionAt, skinHeight } from './airfoil.ts';
+import type { Section } from './airfoil.ts';
+import { buildWell, createFairing, createFlap, createSpoiler } from './flaps.ts';
+import type { Mover } from './flaps.ts';
 import type { Framing } from './framing.ts';
 import { createMaterial } from './material.ts';
-import { flatGeometry, quad } from './models/builder.ts';
-import type { Vec3 } from './models/builder.ts';
 import type { Moment } from './moment.ts';
 import { NAV_FRAGMENT, NAV_VERTEX } from './shaders/lights.ts';
 import { WING_FRAGMENT, WING_VERTEX } from './shaders/wing.ts';
 import { WINGTIP_Z } from './uniforms.ts';
 import type { Uniforms } from './uniforms.ts';
-
-const ROOT_Z = 0.9;
-
-/** Parts of the wing; the wing shader reads these numbers. */
-const PART = { skin: 0, panel: 1, fairing: 2, winglet: 3 };
-
-interface Section {
-  front: number;
-  back: number;
-  y: number;
-  z: number;
-}
-
-/** The wing at a place along it: 0 is the root, 1 the tip. */
-function sectionAt(span: number): Section {
-  const z = mix(ROOT_Z, WINGTIP_Z, span);
-  const fromTip = WINGTIP_Z - z;
-  return {
-    front: 1.4 + fromTip * 0.5,
-    back: fromTip * 0.06 + Math.max(0, 0.42 - span) * 0.4,
-    y: -2.75 + (z - ROOT_Z) * 0.112 + span * span * 0.2,
-    z,
-  };
-}
-
-const chordOf = ({ front, back }: Section): number => front - back;
-
-/** The height of the skin above (or below) the middle: 0 is the front edge, 1 the back. */
-function skinHeight(c: number, upper: boolean): number {
-  const thickness =
-    0.5 *
-    (0.2969 * Math.sqrt(c) -
-      0.126 * c -
-      0.3516 * c * c +
-      0.2843 * c * c * c -
-      0.1036 * c * c * c * c);
-  return upper ? thickness * 1.25 : -thickness * 0.75;
-}
 
 /** One ring of points around the wing. */
 interface Ring extends Section {
@@ -143,34 +104,6 @@ function buildSkin(): BufferGeometry {
   return geometry;
 }
 
-function labelPart(geometry: BufferGeometry, part: number): BufferGeometry {
-  const { count } = geometry.getAttribute('position');
-  return geometry
-    .setAttribute('aPart', new Float32BufferAttribute(new Float32Array(count).fill(part), 1))
-    .setAttribute('aChart', new Float32BufferAttribute(new Float32Array(count * 2), 2));
-}
-
-/** A four-cornered panel, its thickness below it. */
-function buildPanel(top: [Vec3, Vec3, Vec3, Vec3], thickness: number): BufferGeometry {
-  const bottom = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]);
-  const positions = [
-    ...quad(...top),
-    ...quad(must(bottom[3]), must(bottom[2]), must(bottom[1]), must(bottom[0])),
-  ];
-  for (let i = 0; i < 4; i++) {
-    const next = (i + 1) % 4;
-    positions.push(...quad(must(top[i]), must(bottom[i]), must(bottom[next]), must(top[next])));
-  }
-  const geometry = flatGeometry(positions);
-  const normal = geometry.getAttribute('normal');
-  if (normal.getY(0) < 0) {
-    for (let i = 0; i < normal.count; i++) {
-      normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
-    }
-  }
-  return labelPart(geometry, PART.panel);
-}
-
 /** How far out the flaps are. */
 function flapsAt(phase: Phase, k: number): number {
   switch (phase) {
@@ -189,26 +122,35 @@ function flapsAt(phase: Phase, k: number): number {
   }
 }
 
-interface Flap {
-  hinge: Group;
-  /** Where it is when pulled in. */
-  x: number;
-  y: number;
+/** How far up the spoilers are. */
+function spoilersAt(phase: Phase, k: number): number {
+  return phase === 'rollout' ? smoothstep(0, 0.06, k) * (1 - smoothstep(0.75, 0.95, k)) : 0;
 }
 
-/** How far forward a section reaches, a share of the way up from its back edge. */
-const ahead = (section: Section, share: number): number => section.back + chordOf(section) * share;
-
-/** The height of a section's top skin where the spoilers are. */
-const skinY = (section: Section): number =>
-  section.y + skinHeight(0.62, true) * chordOf(section) * 0.62;
+/** From the root (0) to the tip (1). */
+const FLAPS: Array<[from: number, to: number]> = [
+  [0.1, 0.5385],
+  [0.5415, 0.8],
+];
+const FAIRINGS = [0.28, 0.46, 0.615, 0.755];
+/** Between the wing's panel lines. */
+const SPOILERS = Array.from({ length: 6 }, (_, i): [from: number, to: number] => [
+  (7 + i) / 18 + 0.002,
+  (8 + i) / 18 - 0.002,
+]);
 
 export class Wing {
   readonly group = new Group();
   readonly #uniforms: Uniforms;
   readonly #material: ShaderMaterial;
-  readonly #flaps: Array<Flap>;
-  readonly #spoilers: Array<Group>;
+  readonly #flaps: Array<Mover>;
+  readonly #fairings: Array<Mover>;
+  readonly #spoilers: Array<Mover>;
+  readonly #flapGroup = new Group();
+  readonly #spoilerGroup = new Group();
+  /** How far out the flaps and spoilers are now. */
+  #flapsOut = 0;
+  #spoilersOut = 0;
 
   constructor(uniforms: Uniforms) {
     this.#uniforms = uniforms;
@@ -217,11 +159,22 @@ export class Wing {
       { vertexShader: WING_VERTEX, fragmentShader: WING_FRAGMENT },
       { depthTest: true, depthWrite: true, side: DoubleSide },
     );
+    this.group.add(this.#flapGroup, this.#spoilerGroup);
     this.#addMesh(buildSkin(), this.group);
-    this.#flaps = [this.#addFlap(0.3, 0.52), this.#addFlap(0.535, 0.76)];
-    this.#spoilers = [0, 1, 2, 3].map((i) => this.#addSpoiler(0.4 + i * 0.085));
-    for (const [i, span] of [0.4, 0.575, 0.74, 0.86].entries()) {
-      this.#addFairing(span, i);
+    this.#flaps = FLAPS.map(([from, to]) => createFlap(from, to));
+    this.#fairings = FAIRINGS.map((span) => createFairing(span));
+    this.#spoilers = SPOILERS.map(([from, to]) => createSpoiler(from, to));
+    for (const { geometry } of this.#flaps) {
+      this.#addMesh(geometry, this.#flapGroup);
+    }
+    for (const { geometry } of this.#fairings) {
+      this.#addMesh(geometry, this.group);
+    }
+    for (const { geometry } of this.#spoilers) {
+      this.#addMesh(geometry, this.#spoilerGroup);
+    }
+    for (const [from, to] of SPOILERS) {
+      this.#addMesh(buildWell(from, to), this.#spoilerGroup);
     }
     this.#addNavLight();
   }
@@ -238,17 +191,8 @@ export class Wing {
     const flex = 0.12 * smoothstep(0, 600, alt) + sway + shake;
     this.#uniforms.uFlex.value = flex;
 
-    const out = flapsAt(phase, k);
-    for (const { hinge, x, y } of this.#flaps) {
-      hinge.rotation.z = out * 0.62;
-      hinge.position.x = x - out * 0.3;
-      hinge.position.y = y - out * 0.12;
-    }
-    const up = phase === 'rollout' ? smoothstep(0, 0.06, k) * (1 - smoothstep(0.75, 0.95, k)) : 0;
-    for (const spoiler of this.#spoilers) {
-      spoiler.rotation.z = up * 0.85;
-      spoiler.visible = up > 0.01;
-    }
+    this.#moveFlaps(flapsAt(phase, k));
+    this.#moveSpoilers(spoilersAt(phase, k));
 
     const tip = sectionAt(1);
     const tipX = this.group.position.x + tip.front;
@@ -256,72 +200,32 @@ export class Wing {
     this.#uniforms.uNavLight.value = wet ? 0.7 : mix(0.5, 1, smoothstep(0.3, 0.8, sun));
   }
 
-  #addMesh(geometry: BufferGeometry, parent: Group): Mesh {
+  #addMesh(geometry: BufferGeometry, parent: Group): void {
     const mesh = new Mesh(geometry, this.#material);
     mesh.frustumCulled = false;
     parent.add(mesh);
-    return mesh;
   }
 
-  /** A hinged panel lying under the trailing edge. */
-  #addFlap(from: number, to: number): Flap {
-    const inner = sectionAt(from);
-    const outer = sectionAt(to);
-    const innerDepth = chordOf(inner) * 0.24;
-    const outerDepth = chordOf(outer) * 0.24;
-    const x = inner.back + innerDepth * 0.55;
-    const rise = outer.y - inner.y;
-    const width = outer.z - inner.z;
-    const hinge = new Group();
-    hinge.position.set(x, inner.y, inner.z);
-    const panel = buildPanel(
-      [
-        [innerDepth * 0.45, 0.015, 0],
-        [outer.back + outerDepth - x, rise + 0.015, width],
-        [outer.back - x - 0.02, rise, width],
-        [-innerDepth * 0.55 - 0.02, 0, 0],
-      ],
-      0.05,
-    );
-    this.#addMesh(panel, hinge);
-    this.group.add(hinge);
-    return { hinge, x, y: inner.y };
+  #moveFlaps(out: number): void {
+    this.#flapGroup.visible = out > 0.002;
+    if (out === this.#flapsOut) {
+      return;
+    }
+    this.#flapsOut = out;
+    for (const { shape } of [...this.#flaps, ...this.#fairings]) {
+      shape(out);
+    }
   }
 
-  /** A panel that stands up on top of the wing after landing. */
-  #addSpoiler(from: number): Group {
-    const inner = sectionAt(from);
-    const outer = sectionAt(from + 0.076);
-    const x = ahead(inner, 0.4);
-    const rise = skinY(outer) - skinY(inner);
-    const width = outer.z - inner.z;
-    const hinge = new Group();
-    hinge.position.set(x, skinY(inner) + 0.005, inner.z);
-    const panel = buildPanel(
-      [
-        [0, 0, 0],
-        [ahead(outer, 0.4) - x, rise, width],
-        [ahead(outer, 0.25) - x, rise - 0.03, width],
-        [ahead(inner, 0.25) - x, -0.03, 0],
-      ],
-      0.02,
-    );
-    this.#addMesh(panel, hinge);
-    this.group.add(hinge);
-    return hinge;
-  }
-
-  /** The long bumps under the wing that cover the flaps' tracks. */
-  #addFairing(span: number, i: number): void {
-    const section = sectionAt(span);
-    const length = 1.5 - i * 0.2;
-    const geometry = new SphereGeometry(1, 18, 12);
-    geometry.scale(length * 0.5, 0.115 * (1 - (0.2 * i) / 3), 0.09);
-    geometry.computeVertexNormals();
-    const mesh = this.#addMesh(labelPart(geometry, PART.fairing), this.group);
-    const x = section.back + chordOf(section) * 0.1 - 0.08;
-    mesh.position.set(x, section.y - 0.13, section.z);
-    mesh.rotation.z = 0.09;
+  #moveSpoilers(out: number): void {
+    this.#spoilerGroup.visible = out > 0.002;
+    if (out === this.#spoilersOut) {
+      return;
+    }
+    this.#spoilersOut = out;
+    for (const { shape } of this.#spoilers) {
+      shape(out);
+    }
   }
 
   #addNavLight(): void {

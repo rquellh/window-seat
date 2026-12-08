@@ -139,15 +139,20 @@ test.use({
 Start a test with the address, not by clicking (`tests/e2e/vars.ts`):
 
 ```typescript
+const SAME_SONGS = 'songs=foggy-window,blue-skies';
+
 export const URLS = {
-  GATE: './',
-  PREVIEW_AT: (seconds: number) => `?at=${seconds}`,
-  FULL_FLIGHT: '?flight=full',
+  /** Songs drawn at random. */
+  SHUFFLED: './',
+  GATE: `?${SAME_SONGS}`,
+  PREVIEW_AT: (seconds: number) => `?${SAME_SONGS}&at=${seconds}`,
+  FULL_FLIGHT: (songs: Array<string>) => `?flight=full&songs=${songs.join(',')}`,
 };
 ```
 
-`?flight=preview` or `full` picks the flight; `?at=` starts it that many seconds along. The test still clicks Board:
-the browser allows sound only after a click. `?at=` applies to the first flight only; Fly again
+`?flight=preview` or `full` picks the flight; `?at=` starts it that many seconds along; `?songs=` picks the songs
+it starts with. The test still clicks Board:
+the browser allows sound only after a click. `?at=` and `?songs=` apply to the first flight only; Fly again
 starts from the gate.
 
 To move during a flight, fill its slider, from 0 to 1: `await flightPage.way.fill('1')` goes to 3 seconds before the end.

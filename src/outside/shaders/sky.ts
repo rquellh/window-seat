@@ -72,7 +72,7 @@ vec3 sunDisc(vec3 c, vec3 ray) {
     mix(vec3(1.0, 1.0, 0.97), vec3(1.0, 0.96, 0.82), smoothstep(0.0, 0.5, 1.0 - uSunVis)),
     smoothstep(uSunRadius + 0.07, uSunRadius - 0.07, fromSun)
       * uSunVis
-      * smoothstep(-0.001, 0.002, ray.y)
+      * smoothstep(-0.002, 0.018, ray.y)
   );
 }
 `;

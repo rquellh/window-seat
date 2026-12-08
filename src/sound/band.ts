@@ -1,6 +1,6 @@
 import { clamp, mix } from '../math.ts';
 import { must } from '../must.ts';
-import type { SceneState } from '../types.ts';
+import type { FlightState } from '../types.ts';
 import type { Drums } from './drums.ts';
 import type { Instruments, LeadInstrument } from './instruments.ts';
 import {
@@ -87,7 +87,7 @@ interface Step {
   k: number;
   /** When. */
   t: number;
-  state: SceneState;
+  state: FlightState;
   /** The captain is talking. */
   talking: boolean;
 }
@@ -160,7 +160,7 @@ export class Band {
   }
 
   /** Plays the steps up to `limit`, or only counts them. */
-  pump(limit: number, state: SceneState, talkEnd: number, silent: boolean): void {
+  pump(limit: number, state: FlightState, talkEnd: number, silent: boolean): void {
     // skip what was missed while the tab was throttled, rather than bunch it up
     while (this.time(this.nextStep) < this.studio.now - 0.01) {
       this.nextStep++;
@@ -177,7 +177,7 @@ export class Band {
     return this.start + stepTime(step);
   }
 
-  private play(step: number, state: SceneState, talkEnd: number): void {
+  private play(step: number, state: FlightState, talkEnd: number): void {
     const { studio, drums } = this;
     const bar = this.barAt(step >> 4, state);
     const k = step % 16;
@@ -402,7 +402,7 @@ export class Band {
     return choices.find((note) => !chord.avoid.includes(note % 12)) ?? null;
   }
 
-  private barAt(number: number, state: SceneState): Bar {
+  private barAt(number: number, state: FlightState): Bar {
     const known = this.bars.get(number);
     if (known) {
       return known;
@@ -416,7 +416,7 @@ export class Band {
     return bar;
   }
 
-  private writeBar(number: number, section: Section, state: SceneState): Bar {
+  private writeBar(number: number, section: Section, state: FlightState): Bar {
     const { mode } = this;
     const { random } = this.studio;
     const { progression, sparse, melody } = section;
@@ -450,7 +450,7 @@ export class Band {
   }
 
   /** How much the drums play: 1 is a full kit, 0 is nothing. They soften with the sun. */
-  private energy({ phase, sun, k }: SceneState): number {
+  private energy({ phase, sun, k }: FlightState): number {
     if (this.mode === 'cabin') {
       return 0.5;
     }
@@ -528,7 +528,7 @@ export class Band {
   }
 
   /** A new arrangement, every eight bars. */
-  private arrange(firstBar: number, state: SceneState): Section {
+  private arrange(firstBar: number, state: FlightState): Section {
     const { random } = this.studio;
     const number = this.sections;
     this.sections++;
