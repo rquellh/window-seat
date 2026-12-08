@@ -29,11 +29,11 @@ Find elements by `data-testid`. The markup is in `index.html`. If one is missing
 
 Pattern: `{component}` or `{component}-{element}`.
 
-| Part              | Test ids                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| The boarding pass | `pass`, `pass-preview`, `pass-full`, `pass-board`, `pass-arrived`, `pass-again`, `pass-credits`, `pass-credits-toggle` |
-| The controls      | `controls`, `controls-play`, `controls-way`, `controls-shade`, `controls-music`, `controls-cabin`                      |
-| Over the picture  | `view` (the canvas), `song` (the song's name, when its card is out of view), `caption` (the captain)                   |
+| Part              | Test ids                                                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The boarding pass | `pass`, `pass-preview`, `pass-full`, `pass-board`, `pass-arrived`, `pass-again`                                                          |
+| The controls      | `controls`, `controls-play`, `controls-way`, `controls-shade`, `controls-music`, `controls-plane`, `controls-people`, `controls-captain` |
+| Over the picture  | `view` (the canvas), `song-card` (the link over the song's card), `song` (its name, when that is out of view), `caption` (the captain)   |
 
 ```html
 <button id="board" data-testid="pass-board">Board</button>

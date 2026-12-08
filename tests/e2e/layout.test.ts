@@ -22,10 +22,7 @@ test.describe('Layout on the phone', () => {
       await expect(gatePage.board).toBeInViewport({ ratio: 1 });
     });
 
-    await test.step('It still fits with the music credits open', async () => {
-      await gatePage.creditsToggle.click();
-      await expect(gatePage.credits).toHaveAttribute('open');
-      await expect(gatePage.pass).toBeInViewport({ ratio: 1 });
+    await test.step('Nothing scrolls sideways', async () => {
       expect(await overflow(gatePage.pass), 'sideways scroll in the boarding pass').toBe(0);
       expect(await overflow(gatePage.document), 'sideways scroll at the gate').toBe(0);
     });

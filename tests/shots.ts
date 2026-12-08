@@ -115,8 +115,6 @@ async function shootAll(browser: Browser): Promise<void> {
   }
   await visit(browser, { name: 'gate', device: desktop }, async (page) => {
     await snap(page, 'gate');
-    await page.getByTestId('pass-credits-toggle').click();
-    await snap(page, 'credits');
   });
   await fly(browser, {
     name: 'dusk-longest-title',

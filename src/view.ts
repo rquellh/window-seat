@@ -19,7 +19,9 @@ const RADIANS = Math.PI / 180;
 export interface View {
   camera: PerspectiveCamera;
   resize(w: number, h: number): void;
-  /** Where your window is on the page, in CSS pixels. */
+  /** The box around some points on the page, in CSS pixels. */
+  box(points: ReadonlyArray<Vector3>): Rect;
+  /** Where your window is on the page. */
   rect(): Rect;
 }
 
@@ -47,11 +49,8 @@ export function createView(): View {
     camera.updateMatrixWorld(true);
   }
 
-  function rect(): Rect {
-    const { x, y, w, h } = GEO.win;
-    const corners = [-0.5, 0.5].flatMap((i) =>
-      [-0.5, 0.5].map((j) => new Vector3(x + i * w, y + j * h, GEO.wallZ).project(camera)),
-    );
+  function box(points: ReadonlyArray<Vector3>): Rect {
+    const corners = points.map((point) => point.clone().project(camera));
     const xs = corners.map((corner) => ((corner.x + 1) / 2) * width);
     const ys = corners.map((corner) => ((1 - corner.y) / 2) * height);
     const left = Math.min(...xs);
@@ -59,5 +58,13 @@ export function createView(): View {
     return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top };
   }
 
-  return { camera, resize, rect };
+  function rect(): Rect {
+    const { x, y, w, h } = GEO.win;
+    const corners = [-0.5, 0.5].flatMap((i) =>
+      [-0.5, 0.5].map((j) => new Vector3(x + i * w, y + j * h, GEO.wallZ)),
+    );
+    return box(corners);
+  }
+
+  return { camera, resize, box, rect };
 }

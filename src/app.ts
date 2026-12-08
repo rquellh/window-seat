@@ -2,13 +2,12 @@
 import { createFlight } from './flight.ts';
 import { Heard } from './heard.ts';
 import { clamp } from './math.ts';
-import { TRACKS, drawPlaylist } from './music.ts';
+import { drawPlaylist } from './music.ts';
 import { must } from './must.ts';
 import type {
   EventName,
   FlightKind,
   FlightReport,
-  License,
   Mode,
   Playlist,
   Scene,
@@ -24,33 +23,9 @@ export interface Edges {
   createSound: (playlist: Playlist) => Sound;
 }
 
-const LICENSES: Record<License, string> = {
-  CC0: 'publicdomain/zero/1.0/',
-  'CC BY 3.0': 'licenses/by/3.0/',
-  'CC BY 4.0': 'licenses/by/4.0/',
-};
-
 /** An element the page must have. */
 function find<T extends HTMLElement = HTMLElement>(id: string): T {
   return must(document.querySelector<T>(`#${id}`));
-}
-
-function creditsLink(text: string, href: string): HTMLAnchorElement {
-  const a = document.createElement('a');
-  a.textContent = text;
-  a.href = href;
-  a.target = '_blank';
-  a.rel = 'noopener';
-  return a;
-}
-
-function listCredits(list: HTMLElement): void {
-  for (const { title, url, artist, license } of TRACKS) {
-    const item = document.createElement('li');
-    const terms = creditsLink(license, `https://creativecommons.org/${LICENSES[license]}`);
-    item.append(creditsLink(title, url), ` by ${artist}, `, terms);
-    list.append(item);
-  }
 }
 
 class App {
@@ -69,7 +44,8 @@ class App {
   readonly #peopleSlider = find<HTMLInputElement>('people');
   readonly #captainSlider = find<HTMLInputElement>('captain');
   readonly #caption = find('cap');
-  readonly #songName = find('song');
+  readonly #songName = find<HTMLAnchorElement>('song');
+  readonly #cardLink = find<HTMLAnchorElement>('card');
 
   readonly #reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   readonly #edges: Edges;
@@ -110,7 +86,6 @@ class App {
 
   start(): void {
     this.#readLink();
-    listCredits(find('credit-list'));
     this.#listenToCard();
     this.#listenToControls();
     this.#listenToWindow();
@@ -204,6 +179,9 @@ class App {
         this.#togglePause();
       }
     });
+    for (const link of [this.#songName, this.#cardLink]) {
+      link.addEventListener('click', () => link.blur()); // so that the space bar pauses
+    }
     for (const type of ['pointermove', 'pointerdown', 'focusin']) {
       window.addEventListener(type, () => this.#wake());
     }
@@ -222,6 +200,7 @@ class App {
   #resize(): void {
     const inset = this.#bar.hidden ? 64 : this.#bar.offsetHeight;
     this.#scene.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1), inset);
+    this.#linkSong();
   }
 
   #setLevels(): void {
@@ -255,7 +234,33 @@ class App {
     this.#caption.classList.remove('on');
   }
 
-  /** The card in the seat pocket names the song; if it is out of view, name it on screen for a while. */
+  /** Links to the song's own page: from its card in the seat pocket or, if that is out of view, from its name on screen. */
+  #linkSong(): void {
+    const song = this.#song;
+    const card = this.#scene.card();
+    const name = this.#songName;
+    const link = this.#cardLink;
+    link.hidden = !song || !card?.shown;
+    name.hidden = !song || !link.hidden;
+    if (!song) {
+      return;
+    }
+    name.href = song.url;
+    name.textContent = name.hidden ? '' : `${song.title} by ${song.artist}`;
+    link.href = song.url;
+    link.title = `${song.title} by ${song.artist} (${song.license})`;
+    if (card) {
+      const { x, y, w, h } = card.rect;
+      Object.assign(link.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${w}px`,
+        height: `${h}px`,
+      });
+    }
+  }
+
+  /** When the song changes. If its name is on screen, it stays a while, then comes and goes with the controls. */
   #nameSong(): void {
     const playing = this.#sound.playing();
     if (playing === this.#song) {
@@ -268,10 +273,7 @@ class App {
     if (playing) {
       this.#heard.add(playing.title);
     }
-    if (!playing || this.#scene.card()?.shown) {
-      return;
-    }
-    name.textContent = `${playing.title} by ${playing.artist}`;
+    this.#linkSong();
     name.classList.add('on');
     this.#songTimer = setTimeout(() => name.classList.remove('on'), 7000);
   }
@@ -354,6 +356,7 @@ class App {
     this.#playlist = drawPlaylist({ heard: this.#heard.titles });
     this.#sound = this.#edges.createSound(this.#playlist);
     this.#song = null;
+    this.#linkSong();
     this.#t = 0;
     this.#shade = 0;
     this.#scene.seek(this.#state());

@@ -104,5 +104,5 @@ export function createCabin(renderer: WebGLRenderer, view: View): Cabin {
     tray.settle();
   }
 
-  return { scene, resize, update, event, seek, card: () => pocket.card(view.camera) };
+  return { scene, resize, update, event, seek, card: () => pocket.card(view) };
 }
