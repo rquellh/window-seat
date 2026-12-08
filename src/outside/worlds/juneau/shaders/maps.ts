@@ -147,14 +147,16 @@ varying vec2 vUv;
 uniform sampler2D uFjord;
 
 vec4 paint(vec2 uv) {
-  for (int i = 0; i < 900; i++) {
-    float back = float(i) / 900.0;
-    float z = 1.5 + 9.0 * back;
+  float z = 1.5;
+  for (int i = 0; i < 900 && z < 10.5; i++) {
     vec4 s = textureLod(uFjord, vec2(uv.x, z / 12.0), 0.0);
-    if (s.r > 0.28 + (z + 9.0) * uv.y * 0.09) {
+    float clear = 0.28 + (z + 9.0) * uv.y * 0.09 - s.r;
+    if (clear < 0.0) {
+      float back = (z - 1.5) / 9.0;
       float snow = smoothstep(0.28, 0.42, s.r) * smoothstep(3.0, 1.6, s.b);
       return vec4(smoothstep(0.1, 0.9, s.g), max(snow, s.a), back, 1.0);
     }
+    z += max(0.01, clear * 0.2); // farther in open air, which is quicker
   }
   return vec4(0.0);
 }
