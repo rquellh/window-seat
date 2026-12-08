@@ -32,15 +32,6 @@ function addTower(model: ModelBuilder): void {
   model.cylinder([46, 19.9, 14], [0.12, 0.05, 6], '#333c5e');
 }
 
-function addSpruce(model: ModelBuilder, x: number, z: number, height: number): void {
-  for (let i = 0; i < 5; i++) {
-    const bottom = height * (0.2 - i * 0.034);
-    model.cylinder([x, height * (0.1 + i * 0.16), z], [bottom, 0.05, height * 0.27], '#16213c', {
-      segments: 9,
-    });
-  }
-}
-
 export function buildTerminal(): BufferGeometry {
   const model = new ModelBuilder();
   model.box([0, 0, 0], [60, 0.9, 18], '#2c3560');
@@ -60,17 +51,5 @@ export function buildTerminal(): BufferGeometry {
   addSnowbank(model, [-70, -30], -12, random, 0.9);
   addSnowbank(model, [34, 90], -12, random, 0.9);
   addSnowbank(model, [-16, 10], -13, random, 0.55);
-  for (const [x, z, height] of [
-    [-36, -8, 9],
-    [-60, 4, 11],
-    [-66, 0, 8],
-    [34, -6, 10],
-    [37.5, -4, 7],
-    [60, 2, 12],
-    [66, 6, 9],
-    [73, 0, 7.5],
-  ] satisfies Array<Vec3>) {
-    addSpruce(model, x, z, height);
-  }
   return model.build();
 }

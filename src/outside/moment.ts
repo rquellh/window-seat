@@ -40,6 +40,18 @@ const FLARE = 250;
 
 const heightAt = (alt: number): number => 3 + 0.035 * alt + 4e-6 * alt * alt;
 
+/** Meters flown from liftoff until the plane climbs its steepest, and meters it then climbs for each one flown. */
+const EASE = 400;
+const STEEPEST = 0.14;
+
+/** Meters above the ground after takeoff, having flown `since` meters from liftoff. */
+function takeoffHeight(since: number): number {
+  if (since > EASE) {
+    return 3 + STEEPEST * (since - EASE / 2);
+  }
+  return 3 + (STEEPEST * Math.max(0, since) ** 2) / (2 * EASE);
+}
+
 /** Meters above the ground on the way in to land, with `left` meters to fly to the runway. */
 function approachHeight(left: number, slope: number): number {
   if (left > FLARE) {
@@ -49,10 +61,14 @@ function approachHeight(left: number, slope: number): number {
 }
 
 /**
- * Meters above the ground, as drawn. The plane glides down at the slope of a real approach. That is too gentle to come
- * all the way down from cruise in, so the rest is skipped while the cloud hides everything.
+ * Meters above the ground, as drawn. The plane climbs and glides down at real slopes. Those are too gentle to get all the
+ * way to cruise and back, so the rest is skipped while the cloud hides everything.
  */
-function heightOf({ phase, t, alt }: SceneState, plan: Plan, flown: number): number {
+function heightOf({ phase, k, t, alt }: SceneState, plan: Plan, flown: number): number {
+  if (phase === 'roll' || phase === 'cloud') {
+    const hidden = phase === 'cloud' ? smoothstep(0.37, 0.4, k) : 0;
+    return mix(takeoffHeight(flown - plan.liftoff), heightAt(alt), hidden);
+  }
   if (phase !== 'descent' && phase !== 'final' && phase !== 'rollout') {
     return heightAt(alt);
   }

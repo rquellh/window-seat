@@ -30,8 +30,9 @@ import {
   buildHouses,
 } from './models/city.ts';
 import { buildOslo } from './models/oslo.ts';
-import { buildSpruces } from './models/spruces.ts';
+import { paintTrees } from './models/painted.ts';
 import { buildTerminal } from './models/terminal.ts';
+import { createWoods, osloTrees, terminalTrees } from './models/woods.ts';
 import { createAurora, createSnow, createStars } from './night.ts';
 import { NIGHT_MESH_FRAGMENT } from './shaders/mesh.ts';
 import type { TromsoUniforms } from './uniforms.ts';
@@ -45,7 +46,8 @@ export class Ground {
   readonly #oslo = new Group();
   readonly #city = new Group();
   readonly #terminal = new Group();
-  readonly #spruces: Mesh;
+  readonly #woods: Mesh;
+  readonly #grove: Mesh;
   readonly #treeShift: IUniform<number> = { value: 0 };
   readonly #treeStart: IUniform<number> = { value: -1e4 };
   readonly #villages: Lights;
@@ -63,11 +65,6 @@ export class Ground {
     const solid = { depthTest: true, depthWrite: true, side: DoubleSide };
     const painted = createMaterial(uniforms, shaders, solid);
     const floodlit = createMaterial(uniforms, shaders, { ...solid, defines: { FLOODLIT: 1 } });
-    const leafy = createMaterial(uniforms, shaders, {
-      ...solid,
-      uniforms: { ...uniforms, uShift: this.#treeShift, uTreeStart: this.#treeStart },
-      defines: { TREE: 1 },
-    });
 
     addMesh(this.#oslo, buildOslo(), floodlit);
     this.#ramp = createLights(uniforms, rampLights(), { far: 900 });
@@ -82,13 +79,19 @@ export class Ground {
     sign.position.set(9, 8.9, -4.3);
     this.#terminal.add(sign, createLights(uniforms, terminalLights(), { far: 2500 }).points);
 
-    this.#spruces = addMesh(this.group, buildSpruces(), leafy);
+    const painting = paintTrees();
+    this.#woods = createWoods(uniforms, osloTrees(), painting, {
+      repeat: { uShift: this.#treeShift, uTreeStart: this.#treeStart },
+    });
+    this.#grove = createWoods(uniforms, terminalTrees(), painting);
+    this.#terminal.add(this.#grove);
     this.#villages = createLights(uniforms, villageLights(), { far: 30_000, repeat: WORLD_REPEAT });
     this.#runway = createLights(uniforms, runwayLamps(), { far: 2600, repeat: RUNWAY_REPEAT });
     this.#aurora = createAurora(uniforms);
     this.#stars = createStars(uniforms);
     this.#snow = createSnow(uniforms);
     this.group.add(
+      this.#woods,
       this.#oslo,
       this.#city,
       this.#terminal,
@@ -101,7 +104,14 @@ export class Ground {
   }
 
   get unreflected(): Array<Object3D> {
-    return [this.#spruces, this.#villages.points, this.#runway.points, this.#snow, this.#stars];
+    return [
+      this.#woods,
+      this.#grove,
+      this.#villages.points,
+      this.#runway.points,
+      this.#snow,
+      this.#stars,
+    ];
   }
 
   /** Wet tarmac mirrors Oslo; the fjord mirrors the city and the northern lights. */
@@ -117,7 +127,7 @@ export class Ground {
     this.#updateLanding(m, framing);
     this.#updateLights(m);
 
-    this.#spruces.visible = !aloft && wet;
+    this.#woods.visible = !aloft && wet;
     this.#treeShift.value = mod(flown, TREE_REPEAT);
     this.#treeStart.value = 190 - flown;
 
