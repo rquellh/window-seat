@@ -193,13 +193,13 @@ describe('the sound levels', () => {
     const { user, sound } = await mountFlying();
 
     await setLevel(user, 'Music', 0.3);
-    expect(sound.levels).toEqual({ music: 0.3, plane: 0.8, people: 0.8, captain: 0.8 });
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0.8, people: 0.8, captain: 0.3 });
 
     await setLevel(user, 'Plane', 0);
-    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.8, captain: 0.8 });
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.8, captain: 0.3 });
 
     await setLevel(user, 'People', 0.5);
-    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.5, captain: 0.8 });
+    expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.5, captain: 0.3 });
 
     await setLevel(user, 'Captain', 0.2);
     expect(sound.levels).toEqual({ music: 0.3, plane: 0, people: 0.5, captain: 0.2 });

@@ -11,7 +11,7 @@ describe('boarding', () => {
     expect(screen.queryByRole('button', { name: 'Board' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
     expect(sound.status).toBe('playing');
-    expect(sound.levels).toEqual({ music: 0.8, plane: 0.8, people: 0.8, captain: 0.8 });
+    expect(sound.levels).toEqual({ music: 0.8, plane: 0.8, people: 0.8, captain: 0.3 });
   });
 
   it('starts the preview, a tenth of the way along after 18 seconds', async () => {
