@@ -1,4 +1,4 @@
-import { IcosahedronGeometry, PlaneGeometry } from 'three';
+import { CircleGeometry, ConeGeometry, IcosahedronGeometry, PlaneGeometry } from 'three';
 import type { BufferGeometry } from 'three';
 /** The terminal at Savannah, behind palms. The origin is where its middle stands. */
 import { must } from '../../../../must.ts';
@@ -98,12 +98,57 @@ function addPalm(model: ModelBuilder, { x, z, height, lean }: Palm, random: () =
   }
 }
 
+const FACING_YOU = { turn: [0, Math.PI, 0] as Vec3 };
+const WALL = '#333c6c';
+const EDGE = '#5a6599';
+const FRAME = '#2a3159';
+
+/** Two panes of a window, the lower one warmer, in a frame. */
+function addWindow(model: ModelBuilder, x: number, i: number): void {
+  const glow = must(['#ffc878', '#ffd48a', '#ffdf9a', '#ffd48a', '#f8bd70'][(i * 2) % 5]);
+  const lower = place([x, 2.1, -7.1], FACING_YOU);
+  model.add(new PlaneGeometry(2.7, 1.95), glow, lower, GLOW.lamp);
+  const upper = place([x, 4.1, -7.1], FACING_YOU);
+  model.add(new PlaneGeometry(2.7, 1.8), '#ffdc94', upper, GLOW.lamp);
+  model.box([x, 1.1, -7.18], [0.09, 4.1, 0.1], FRAME);
+  model.box([x, 3.05, -7.2], [2.9, 0.14, 0.15], FRAME);
+  if (i % 4 !== 2) {
+    const seats = place([x, 1.42, -7.13], FACING_YOU);
+    model.add(new PlaneGeometry(2.1, 0.6), '#d09a66', seats, GLOW.lamp);
+  }
+}
+
+/** A porch of slim columns along the front. */
+function addPorch(model: ModelBuilder): void {
+  for (let i = 0; i < 10; i++) {
+    const x = -28.8 + i * 6.4;
+    model.box([x, 0, -9.5], [0.46, 5.4, 0.46], EDGE);
+    model.box([x, 4.95, -9.5], [0.85, 0.45, 0.75], EDGE);
+    model.box([x, 0.9, -9.5], [0.75, 0.4, 0.65], EDGE);
+  }
+  model.box([0, 5.3, -10.05], [60.3, 0.25, 0.3], EDGE);
+  model.box([0, 7.65, -10.15], [61, 0.3, 0.6], EDGE);
+}
+
+/** A lantern on the ridge, with a spike on top. */
+function addCupola(model: ModelBuilder, x: number): void {
+  const z = -8;
+  model.box([x, 11, z], [3, 1.5, 3], '#46507f');
+  model.box([x, 12.5, z], [2.2, 1.3, 2.2], '#f2bd78', GLOW.lamp);
+  for (const dx of [-1.1, -0.37, 0.37, 1.1]) {
+    model.box([x + dx, 12.5, z], [0.17, 1.3, 2.4], EDGE);
+  }
+  model.box([x, 13.8, z], [3, 0.22, 3], EDGE);
+  const roof = place([x, 14.75, z], { turn: [0, Math.PI / 4, 0] });
+  model.add(new ConeGeometry(2, 1.5, 4), '#3c4677', roof);
+  model.beam([x, 15.4, z], [x, 16.6, z], 0.06, WALL);
+}
+
 function addTerminal(model: ModelBuilder): void {
-  const facingYou = { turn: [0, Math.PI, 0] as Vec3 };
   model.box([0, 0, 0], [58, 1, 18], '#2c3560');
   model.box([0, 1, 1], [56, 4.4, 16], '#4a5384');
-  model.box([0, 5.4, 0], [60, 2.4, 20], '#333c6c');
-  // pitched roofs
+  model.box([0, 5.4, 0], [60, 2.4, 20], WALL);
+  // pitched roofs, their edges catching the last light
   for (const x of [-15, 15]) {
     model.outline(
       [
@@ -115,20 +160,42 @@ function addTerminal(model: ModelBuilder): void {
       '#46507f',
       place([x, 7.8, -10]),
     );
-  }
-  // windows
-  for (let i = 0; i < 18; i++) {
-    for (let j = 0; j < 2; j++) {
-      const color = (i * 5 + j * 3) % 4 === 0 ? '#ffe9a4' : '#ffc878';
-      const matrix = place([-25 + i * 2.95, 2.1 + j * 1.95, -7.1], facingYou);
-      model.add(new PlaneGeometry(2.5, 1.75), color, matrix, GLOW.lamp);
+    for (const side of [-1, 1]) {
+      // as far as the valley between the roofs, or a little past the wall
+      const reach = side * (side * x < 0 ? 15 : 18);
+      const k = Math.abs(reach) / 18;
+      model.outline(
+        [
+          [0, 4.2],
+          [0, 4.65],
+          [reach, 4.4 - k * 4.45 + 0.25],
+          [reach, 4.2 - k * 4.45],
+        ],
+        21,
+        EDGE,
+        place([x, 7.85, -10.5]),
+      );
+    }
+    model.add(new CircleGeometry(0.95, 20), EDGE, place([x, 9.9, -10.1], FACING_YOU));
+    const vent = place([x, 9.9, -10.15], FACING_YOU);
+    model.add(new CircleGeometry(0.75, 20), '#8f7a94', vent, GLOW.lamp);
+    for (const dy of [-0.4, 0, 0.4]) {
+      model.box([x, 9.85 + dy, -10.2], [1.5, 0.12, 0.1], WALL);
     }
   }
+  for (let i = 0; i < 18; i++) {
+    addWindow(model, -25 + i * 2.95, i);
+  }
+  addPorch(model);
+  addCupola(model, 15);
   // the wing at the end
-  model.box([-40, 0, 4], [20, 4.2, 12], '#333c6c');
+  model.box([-40, 0, 4], [20, 4.2, 12], WALL);
+  model.box([-40, 4.2, 4], [21, 0.35, 13], EDGE);
   for (let i = 0; i < 5; i++) {
-    const matrix = place([-47 + i * 3.3, 2.3, -2.1], facingYou);
-    model.add(new PlaneGeometry(2.4, 1.6), '#ffc878', matrix, GLOW.lamp);
+    const x = -47 + i * 3.3;
+    const matrix = place([x, 2.3, -2.1], FACING_YOU);
+    model.add(new PlaneGeometry(2.4, 1.6), i % 2 ? '#ffd48a' : '#ffc878', matrix, GLOW.lamp);
+    model.box([x, 1.5, -2.15], [0.09, 1.6, 0.1], FRAME);
   }
 }
 

@@ -7,6 +7,7 @@ import { paintPages } from './textures.ts';
 
 /** One page. */
 const PAGE = { w: 0.1055, h: 0.1435 };
+export const COVER = { w: PAGE.w * 2 + 0.012, h: PAGE.h + 0.01, radius: 0.008 };
 
 /** How high the pages curve up, at a distance from the fold. */
 function pageHeight(z: number): number {
@@ -30,13 +31,7 @@ function createPen(kit: Kit): Group {
 
 export function createNotebook(kit: Kit): Group {
   const notebook = new Group();
-  const cover = slab({
-    w: PAGE.w * 2 + 0.012,
-    h: PAGE.h + 0.01,
-    d: 0.003,
-    radius: 0.008,
-    bevel: 0.0012,
-  });
+  const cover = slab({ ...COVER, d: 0.003, bevel: 0.0012 });
   cover.rotateX(-Math.PI / 2);
   cover.rotateY(-Math.PI / 2);
   const leather = kit.surface({ color: '#6b3a26', shine: 0.2, rim: 0.1 });

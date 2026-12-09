@@ -8,7 +8,7 @@ import { createDrink, DRINK_LIGHT } from './drink.ts';
 import { float } from './glsl.ts';
 import type { Kit } from './kit.ts';
 import { SEAT, TRAY, TRAY_Y } from './layout.ts';
-import { createNotebook } from './notebook.ts';
+import { COVER, createNotebook } from './notebook.ts';
 import type { Plastics } from './seat.ts';
 import { addMesh, roundedBox, slab, surfaceGrid } from './shapes.ts';
 
@@ -109,15 +109,23 @@ class TrayTop {
     g.restore();
   }
 
+  /** Soft all round where the cover meets the tray, and a little longer on the side away from the window. */
   private notebookShadow({ x, z }: Arrangement['notebook'], turn: number): void {
     const { g } = this;
+    const layers = 12;
     g.save();
     this.moveTo(x, z);
     g.scale(this.scaleX, this.scaleY);
-    g.rotate(turn);
-    g.filter = 'blur(9px)';
-    g.fillStyle = 'rgba(28,18,18,.66)';
-    g.fillRect(-0.114, -0.071, 0.216, 0.151);
+    g.rotate(-turn); // the canvas is a mirror image of the tray
+    g.fillStyle = 'rgba(28,18,18,.09)';
+    for (let i = 0; i < layers; i++) {
+      const spread = 0.009 * (i / (layers - 1));
+      const width = COVER.w + 2 * spread;
+      const height = COVER.h + 2 * spread;
+      g.beginPath();
+      g.roundRect(-width / 2 - spread * 0.7, -height / 2, width, height, COVER.radius + spread);
+      g.fill();
+    }
     g.restore();
   }
 }
