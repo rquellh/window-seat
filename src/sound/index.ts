@@ -36,7 +36,7 @@ interface Player {
 class LiveSound implements Sound {
   private readonly playlist: Playlist;
   private readonly library: Library;
-  private levels: Levels = { music: 0.8, plane: 0.8, people: 0.8, captain: 0.8 };
+  private levels: Levels = { music: 0.8, plane: 0.8, people: 0.8, captain: 0.3 };
   private player: Player | null = null;
   private starting: Promise<void> | null = null;
   /** The latest. */
