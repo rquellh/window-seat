@@ -97,7 +97,7 @@ describe('the playlist', () => {
     const heard: Array<string> = [];
     const atBreakthrough = new Set<string>();
     const atGate = new Set<string>();
-    for (let visit = 0; visit < 120; visit++) {
+    for (let visit = 0; visit < 300; visit++) {
       const playlist = drawPlaylist({ heard, random: () => random.next() });
       const gate = playlist[0]!.title;
       const breakthrough = playlist[1]!.title;
